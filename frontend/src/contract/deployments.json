@@ -1,12 +1,12 @@
 {
   "97": {
     "network": "bscTestnet",
-    "plan": "0x77502a04fb4724C4b9F2794B036014FbFe31F553",
-    "block": 147289288,
+    "plan": "0x63c601B464abF0e91D849D315BeD981A702323Fb",
+    "block": 147317301,
     "usdt": "0xc9BaF46bD4E91E8D7676C77913e9A44682cf4Ba3",
     "mockUsdt": true,
     "root": "0xd3F03CCa0863631099544a3158ceb7dc7F8b5a4E",
-    "deployedAt": "2026-12-08T13:53:33.250Z"
+    "deployedAt": "2026-12-08T17:24:10.098Z"
   },
   "31337": {
     "network": "localhost",

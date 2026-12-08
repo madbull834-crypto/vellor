@@ -34,6 +34,11 @@ async function main() {
     usdtAddress = await usdt.getAddress();
     mock = true;
     console.log(`MockUSDT: ${usdtAddress}`);
+  } else if (chainId !== 56) {
+    // A supplied testnet token may itself be a MockUSDT; if its faucet works, keep the dApp's faucet button.
+    const probe = await ethers.getContractAt('MockUSDT', usdtAddress);
+    mock = await probe.faucet.staticCall(1n).then(() => true, () => false);
+    if (mock) console.log(`Using existing MockUSDT: ${usdtAddress}`);
   }
   const root = (live && process.env.ROOT_ADDRESS) || deployer.address;
   if (!ethers.isAddress(root)) throw new Error('ROOT_ADDRESS is not a valid address');
