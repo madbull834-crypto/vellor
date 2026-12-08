@@ -19,7 +19,12 @@ async function main() {
       : 'Deployer has no BNB for gas');
   }
 
-  let usdtAddress = process.env.USDT_ADDRESS;
+  // contract/.env holds testnet/mainnet addresses that don't exist on a local chain,
+  // so a local deploy always uses a fresh MockUSDT and the deployer as root.
+  if (!live && (process.env.USDT_ADDRESS || process.env.ROOT_ADDRESS)) {
+    console.log('Local chain: ignoring USDT_ADDRESS and ROOT_ADDRESS from the environment');
+  }
+  let usdtAddress = live ? process.env.USDT_ADDRESS : '';
   let mock = false;
   if (usdtAddress && !ethers.isAddress(usdtAddress)) throw new Error('USDT_ADDRESS is not a valid address');
   if (!usdtAddress) {
@@ -30,7 +35,7 @@ async function main() {
     mock = true;
     console.log(`MockUSDT: ${usdtAddress}`);
   }
-  const root = process.env.ROOT_ADDRESS || deployer.address;
+  const root = (live && process.env.ROOT_ADDRESS) || deployer.address;
   if (!ethers.isAddress(root)) throw new Error('ROOT_ADDRESS is not a valid address');
   const plan = await ethers.deployContract('SingleLegGlobal', [usdtAddress, root]);
   await plan.waitForDeployment();
