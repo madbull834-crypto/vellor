@@ -1,0 +1,15 @@
+{
+  "name": "vellfire",
+  "version": "1.0.0",
+  "private": true,
+  "description": "$20 Single Leg Global Plan: Solidity contract + React dApp",
+  "scripts": {
+    "setup": "npm --prefix contract install && npm --prefix frontend install",
+    "chain": "npm --prefix contract run node",
+    "deploy:local": "SEED=30 npm --prefix contract run deploy:local",
+    "test": "npm --prefix contract test",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "deploy:testnet": "npm --prefix contract run deploy:bscTestnet"
+  }
+}
