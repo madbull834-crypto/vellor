@@ -1,0 +1,20 @@
+{
+  "97": {
+    "network": "bscTestnet",
+    "plan": "0x77502a04fb4724C4b9F2794B036014FbFe31F553",
+    "block": 147289288,
+    "usdt": "0xc9BaF46bD4E91E8D7676C77913e9A44682cf4Ba3",
+    "mockUsdt": true,
+    "root": "0xd3F03CCa0863631099544a3158ceb7dc7F8b5a4E",
+    "deployedAt": "2026-12-08T13:53:33.250Z"
+  },
+  "31337": {
+    "network": "localhost",
+    "plan": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+    "block": 2,
+    "usdt": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+    "mockUsdt": true,
+    "root": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "deployedAt": "2026-12-08T11:39:32.421Z"
+  }
+}
