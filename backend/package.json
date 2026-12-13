@@ -1,0 +1,34 @@
+{
+  "name": "@vellfire/backend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "indexer": "tsx src/indexer.ts",
+    "indexer:watch": "tsx src/indexer.ts --watch",
+    "indexer:start": "node dist/indexer.js --watch",
+    "indexer:backfill-pool-queue": "tsx src/indexer.ts --backfill-pool-queue",
+    "indexer:backfill-club-royalty": "tsx src/indexer.ts --backfill-club-royalty",
+    "build": "prisma generate && tsc",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "test": "vitest run src",
+    "db:push": "cd .. && prisma db push --schema backend/prisma/schema.prisma",
+    "db:migrate": "cd .. && prisma migrate deploy --schema backend/prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.1.0",
+    "@prisma/client": "^6.19.0",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.2",
+    "viem": "^2.40.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "prisma": "^6.19.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.9"
+  }
+}

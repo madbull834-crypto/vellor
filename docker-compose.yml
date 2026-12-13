@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: vellfire
+      POSTGRES_PASSWORD: vellfire
+      POSTGRES_DB: vellfire
+    ports: ["5432:5432"]
+    volumes: ["vellfire_postgres:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vellfire"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  vellfire_postgres:

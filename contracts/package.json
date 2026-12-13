@@ -1,0 +1,31 @@
+{
+  "name": "@vellfire/contracts",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build": "hardhat compile",
+    "test": "hardhat test",
+    "coverage": "hardhat coverage",
+    "deploy:mock-usdt:testnet": "hardhat run scripts/deploy-mock-usdt.ts --network bscTestnet",
+    "deploy:testnet": "hardhat run scripts/deploy.ts --network bscTestnet",
+    "validate-upgrade:testnet": "hardhat run scripts/validate-upgrade.ts --network bscTestnet",
+    "audit-ranks:testnet": "hardhat run scripts/audit-ranks.ts --network bscTestnet",
+    "migrate-ranks:testnet": "hardhat run scripts/migrate-ranks.ts --network bscTestnet",
+    "upgrade:testnet": "hardhat run scripts/upgrade.ts --network bscTestnet",
+    "verify-upgrade:testnet": "hardhat run scripts/verify-upgrade.ts --network bscTestnet"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.0",
+    "@openzeppelin/contracts": "^5.4.0",
+    "dotenv": "^17.2.3",
+    "hardhat": "^2.27.0",
+    "solc": "0.8.28",
+    "solidity-coverage": "^0.8.16",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts-upgradeable": "^5.4.0",
+    "@openzeppelin/hardhat-upgrades": "^3.9.1"
+  }
+}

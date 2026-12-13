@@ -1,15 +1,17 @@
 {
   "name": "vellfire",
-  "version": "1.0.0",
   "private": true,
-  "description": "$20 Single Leg Global Plan: Solidity contract + React dApp",
+  "version": "0.1.0",
+  "workspaces": ["contracts", "frontend", "backend"],
   "scripts": {
-    "setup": "npm --prefix contract install && npm --prefix frontend install",
-    "chain": "npm --prefix contract run node",
-    "deploy:local": "SEED=30 npm --prefix contract run deploy:local",
-    "test": "npm --prefix contract test",
-    "dev": "npm --prefix frontend run dev",
-    "build": "npm --prefix frontend run build",
-    "deploy:testnet": "npm --prefix contract run deploy:bscTestnet"
-  }
+    "build": "npm run build -w contracts && npm run build -w backend && npm run build -w frontend",
+    "test": "npm run test -w contracts && npm run test -w backend && npm run test -w frontend",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend",
+    "dev:local": "bash scripts/dev-local.sh",
+    "start:api": "npm run start -w backend",
+    "start:indexer": "npm run indexer:start -w backend",
+    "production:check": "node deploy/check-production-env.mjs",
+    "production:up": "docker compose --env-file .env.production -f deploy/docker-compose.production.yml up -d --build"
+  },
+  "engines": { "node": ">=20" }
 }
