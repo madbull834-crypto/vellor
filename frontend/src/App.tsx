@@ -63,7 +63,7 @@ export default function App() {
 
   return <div className="shell">
     <header className="vf-top">
-      <button className="v-logo" onClick={() => setView("landing")} aria-label="Vellfire home"><img src="/brand/vellfire-mark.svg" alt="" width={34} height={34}/>Vellfire</button>
+      <button className="v-logo" onClick={() => setView("landing")} aria-label="Vellfire Global home"><img src="/brand/vellfire-mark.svg" alt="" width={34} height={34}/><span className="v-word">Vellfire<small>Global</small></span></button>
       <nav aria-label="Main">{nav.map(([key, label]) => { const Icon = navIcons[key]; return <button key={key} className={`nav-${key}${view === key ? " active" : ""}`} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}><i><Icon size={18} strokeWidth={2} aria-hidden="true"/></i>{label}</button>; })}</nav>
       <div className="vf-right"><span className="vf-net" title="Test USDT has no value">BSC testnet</span>
       <ConnectButton accountStatus="address" chainStatus="none" showBalance={false} label="Connect wallet"/></div>

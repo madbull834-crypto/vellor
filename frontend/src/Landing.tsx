@@ -109,7 +109,7 @@ export function Landing({ memberCount, total, ticket, onLaunch }: { memberCount?
 
   return <div className="v">
     <header className={`v-nav${menu ? " open" : ""}`}>
-      <button className="v-logo" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Vellfire"><img src="/brand/vellfire-mark.svg" alt="" width={34} height={34}/>Vellfire</button>
+      <button className="v-logo" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Vellfire Global"><img src="/brand/vellfire-mark.svg" alt="" width={34} height={34}/><span className="v-word">Vellfire<small>Global</small></span></button>
       <button className="v-menu" aria-expanded={menu} aria-controls="v-menu" aria-label={menu ? "Close menu" : "Open menu"} onClick={() => setMenu(open => !open)}>{menu ? <X size={22} strokeWidth={1.75}/> : <Menu size={22} strokeWidth={1.75}/>}</button>
       <nav id="v-menu" aria-label="Sections">{sections.map(([id, label]) => <button key={id} onClick={() => jump(id)}>{label}</button>)}</nav>
       <button className="pill v-launch" onClick={onLaunch}>Open app</button>
