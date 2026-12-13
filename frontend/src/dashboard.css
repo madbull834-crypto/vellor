@@ -204,3 +204,6 @@
   .dh-track .coins{display:grid;grid-template-columns:repeat(8,minmax(0,30px))}
   .ledger-table td:first-child,.pool-table td:first-child{padding:0!important}.sl-row.next [data-label]::before{color:#bcd6c8}.src-top{font-size:19px}.src-top strong{flex:none}.act-list b{font-size:15px}
 }
+
+/* Sponsor card: test USDT button and success line */
+.sponsor-register>.pill{justify-self:start;margin:12px 0}.sponsor-register-success{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}.sponsor-register-success a{display:inline-flex;align-items:center;gap:6px}

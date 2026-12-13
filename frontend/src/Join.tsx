@@ -7,6 +7,7 @@ import { useBalance, useReadContract, useSwitchChain, useWaitForTransactionRecei
 import { chainId as requiredChainId, explorerUrl, genesisSponsor, protocolAddress } from "./config";
 import { erc20Abi, protocolAbi } from "./contracts/abi";
 import { CoinRow, entryTones, funds } from "./Coins";
+import { TestUsdt, testBnbUrl } from "./TestUsdt";
 import { formatToken, memberCode, shortAddress } from "./utils/format";
 
 const networkName = "BSC testnet";
@@ -62,7 +63,7 @@ export function Join({ address, currentChain, token, ticket, participant, refres
   const onRequiredChain = currentChain === requiredChainId;
 
   const { data: allowance, refetch: refetchAllowance } = useReadContract({ address: token ?? zeroAddress, abi: erc20Abi, functionName: "allowance", args: [address ?? zeroAddress, protocolAddress ?? zeroAddress], chainId: requiredChainId, query: { enabled: Boolean(token && address && protocolAddress) } });
-  const { data: balance } = useReadContract({ address: token ?? zeroAddress, abi: erc20Abi, functionName: "balanceOf", args: [address ?? zeroAddress], chainId: requiredChainId, query: { enabled: Boolean(token && address), refetchInterval: 4_000, staleTime: 0 } });
+  const { data: balance, refetch: refetchBalance } = useReadContract({ address: token ?? zeroAddress, abi: erc20Abi, functionName: "balanceOf", args: [address ?? zeroAddress], chainId: requiredChainId, query: { enabled: Boolean(token && address), refetchInterval: 4_000, staleTime: 0 } });
   const { data: gas } = useBalance({ address, chainId: requiredChainId, query: { enabled: Boolean(address), refetchInterval: 4_000 } });
 
   const sponsorAddressValid = isAddress(sponsor) && sponsor.toLowerCase() !== address?.toLowerCase();
@@ -174,12 +175,14 @@ export function Join({ address, currentChain, token, ticket, participant, refres
       title: "Fund your wallet",
       result: <>{formatToken(balance)} USDT</>,
       body: <>
-        <p>Send what is missing to your wallet on {networkName}. This page continues once it arrives.</p>
+        <p>You need test USDT for the entry and a little test BNB for network fees. Both are free and have no value.</p>
         <dl className="jn-funds">
           <div><dt>USDT for your entry</dt><dd>{formatToken(balance)} of {price}</dd><dd className={hasBalance ? "ok" : ""}>{balance === undefined ? "Checking" : hasBalance ? "Ready" : "Needed"}</dd></div>
           <div><dt>BNB for network fees</dt><dd>{gas ? formatToken(gas.value, gas.decimals) : "—"}</dd><dd className={gas && hasGas ? "ok" : ""}>{gas === undefined ? "Checking" : hasGas ? "Ready" : "Needed"}</dd></div>
         </dl>
-        <button className="pill jn-cta" onClick={() => { if (address) void navigator.clipboard.writeText(address).then(() => setCopied(true)); }}>{copied ? <Check size={16} strokeWidth={1.75}/> : <Copy size={16} strokeWidth={1.75}/>}{copied ? "Address copied" : "Copy wallet address"}</button>
+        {!hasBalance && address && token && ticket !== undefined && <TestUsdt key={address} className="jn-cta" token={token} address={address} amount={ticket} disabled={!hasGas} onDone={() => void refetchBalance()}/>}
+        {!hasGas && <a className="jn-link" href={testBnbUrl} target="_blank" rel="noreferrer">{hasBalance ? "Get test BNB" : "Get test BNB first"} <ExternalLink size={14} strokeWidth={1.5}/></a>}
+        <button className="jn-link" onClick={() => { if (address) void navigator.clipboard.writeText(address).then(() => setCopied(true)); }}>{copied ? <Check size={16} strokeWidth={1.75}/> : <Copy size={16} strokeWidth={1.75}/>}{copied ? "Address copied" : "Copy wallet address"}</button>
       </>,
     },
     {

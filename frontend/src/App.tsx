@@ -9,6 +9,7 @@ import { erc20Abi, protocolAbi } from "./contracts/abi";
 import { useUi } from "./store/ui";
 import { Rank, rankNames } from "./ranks";
 import { formatToken, memberCode, shortAddress, tokenUnit } from "./utils/format";
+import { TestUsdt } from "./TestUsdt";
 import { incomeName, incomeStreams, useClubFunds, useLedger, usePoolSources, useRecentIncome, type CreditSource } from "./income";
 import { useOnchainDirects, useOnchainIncome, useOnchainTeam, useProtocolRules, useSingleLegLine, type ProtocolRules, type RankRule } from "./onchain";
 import { Figures, Goal, Invite, Vault, type IncomeShare } from "./DashboardOverview";
@@ -306,6 +307,7 @@ function SponsorRegistration({ address, onSuccess }: { address: Address; onSucce
       <span><small>Permanent sponsor</small><b>{shortAddress(address)}</b></span>
     </div>
     {!funded && ticket !== undefined && <p className="db-warn">Your wallet needs at least {price} USDT to register this member.</p>}
+    {!funded && onRequiredChain && paymentToken && ticket !== undefined && balanceRead.data !== undefined && <TestUsdt key={address} token={paymentToken} address={address} amount={ticket} onDone={() => void balanceRead.refetch()}/>}
     {error && <p className="db-error">{error}</p>}
     {registerReceipt.isSuccess && <p className="sponsor-register-success"><Check size={14}/> Member registered. <a href={`${explorerUrl}/tx/${registerReceipt.data.transactionHash}`} target="_blank" rel="noreferrer">View transaction <ExternalLink size={11}/></a></p>}
     <div className="sponsor-register-actions">
