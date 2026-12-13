@@ -5,6 +5,7 @@ import { RainbowKitProvider, lightTheme } from "@rainbow-me/rainbowkit";
 import { WagmiProvider } from "wagmi";
 import "@rainbow-me/rainbowkit/styles.css";
 import "./styles.css";
+import "./dashboard.css";
 import { wagmiConfig } from "./config";
 import App from "./App";
 
