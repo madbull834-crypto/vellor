@@ -1,4 +1,4 @@
-const pieces = [
+export const pieces = [
   { name: "Working Matrix", value: 10, note: "Direct income and nine upline levels" },
   { name: "Non-Working", value: 3, note: "Level income and re-entry" },
   { name: "Single-Leg", value: 6, note: "Level rewards and automatic re-entry" },

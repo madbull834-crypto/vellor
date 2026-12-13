@@ -1,26 +1,20 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { BookOpen, House, Plus, UserPlus, ArrowRight, ArrowUpRight, Award, Calendar, Check, ChevronLeft, ChevronRight, Clock, Coins, Copy, Crown, ExternalLink, Layers, LayoutGrid, Lock, LockOpen, MessageCircle, Network, Send, Share2, ShieldCheck, TrendingUp, Trophy, UserRoundCheck, Users, Wallet, WalletCards, Zap } from "lucide-react";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { useAccount, usePublicClient, useReadContract, useReadContracts, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { chainId as requiredChainId, deploymentError, explorerUrl, genesisSponsor, protocolAddress, walletConnectEnabled } from "./config";
+import { chainId as requiredChainId, deploymentError, explorerUrl, protocolAddress, walletConnectEnabled } from "./config";
 import { erc20Abi, protocolAbi } from "./contracts/abi";
 import { useUi } from "./store/ui";
 import { formatToken, memberCode, shortAddress, tokenUnit } from "./utils/format";
 import { incomeName, incomeStreams, useClubFunds, useIncomeHistory, useLedger, usePoolSources, type CreditSource, type LedgerFilter } from "./income";
 import { useOnchainDirects, useOnchainIncome, useOnchainTeam, useProtocolRules, useSingleLegLine, type ProtocolRules, type RankRule } from "./onchain";
 import { GoldBar } from "./GoldBar";
+import { Join } from "./Join";
 import { Landing } from "./Landing";
 import { SiteFooter } from "./SiteFooter";
-
-const allocation = [
-  { name: "Working Matrix", value: 10, tone: "blue", note: "Funds 80% direct income and the nine Working Matrix upline levels." },
-  { name: "Non-Working", value: 3, tone: "purple", note: "Funds Non-Working level income and re-entry, paid straight into the Non-Working pool." },
-  { name: "Single-Leg", value: 6, tone: "green", note: "Funds Single-Leg level rewards and the Level 3 re-entry." },
-  { name: "Weekly Superstar", value: 1, tone: "gold", note: "Added to the weekly fund for a recruiter who reaches at least five directs." },
-];
 
 const configured = Boolean(protocolAddress);
 const fade = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 }, transition: { duration: .4, ease: [.25, .1, .25, 1] } } as const;
@@ -84,13 +78,13 @@ export default function App() {
     <main>
       <AnimatePresence mode="wait">
         {view === "overview" && <Overview key="overview" memberCount={memberCount} total={total} ticket={ticket} registered={isRegistered} onParticipate={() => setView("participate")} onDashboard={() => setView("referrals")} onMechanics={() => setView("mechanics")}/>}
-        {view === "participate" && <Participate
+        {view === "participate" && <Join
           key="participate"
           address={address}
           currentChain={currentChain}
           token={token}
           ticket={ticket}
-          registered={isRegistered}
+          participant={isRegistered ? participant : undefined}
           refresh={() => { reads.refetch(); participantRead.refetch(); }}
           onOpenDashboard={() => setView("referrals")}
         />}
@@ -137,176 +131,6 @@ function Overview({ memberCount, total, ticket, registered, onParticipate, onDas
       <section><h2>Questions</h2><div className="v-faq">{faqs.map(([q, a]) => <details key={q}><summary>{q}<Plus size={18}/></summary><p>{a}</p></details>)}</div></section>
     </div>
     {protocolAddress && <a className="v-link" href={`${explorerUrl}/address/${protocolAddress}`} target="_blank" rel="noreferrer">View the contract <ExternalLink size={14}/></a>}
-  </motion.div>;
-}
-
-function Participate({ address, currentChain, token, ticket, registered, refresh, onOpenDashboard }: { address?: Address; currentChain: number; token?: Address; ticket?: bigint; registered: boolean; refresh: () => void; onOpenDashboard: () => void }) {
-  const { switchChain } = useSwitchChain();
-  const refFromUrl = new URLSearchParams(location.search).get("ref") ?? "";
-  const [sponsor, setSponsor] = useState(refFromUrl || genesisSponsor || "");
-  const [editingSponsor, setEditingSponsor] = useState(false);
-  const paymentToken = token;
-  const effectiveTicket = ticket;
-  const { data: allowance, refetch: refetchAllowance } = useReadContract({ address: paymentToken ?? zeroAddress, abi: erc20Abi, functionName: "allowance", args: [address ?? zeroAddress, protocolAddress ?? zeroAddress], chainId: requiredChainId, query: { enabled: Boolean(paymentToken && address && protocolAddress) } });
-  const balanceToken = paymentToken;
-  const { data: balance } = useReadContract({ address: balanceToken ?? zeroAddress, abi: erc20Abi, functionName: "balanceOf", args: [address ?? zeroAddress], chainId: requiredChainId, query: { enabled: Boolean(balanceToken && address), refetchInterval: 2_000, staleTime: 0 } });
-  const sponsorAddressValid = isAddress(sponsor) && sponsor.toLowerCase() !== address?.toLowerCase();
-  const sponsorRead = useReadContract({
-    ...(protocolAddress ? { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId } : { address: zeroAddress, abi: protocolAbi, chainId: requiredChainId }),
-    functionName: "getParticipant",
-    args: [sponsorAddressValid ? sponsor as Address : zeroAddress],
-    query: { enabled: configured && sponsorAddressValid, retry: 2 },
-  });
-  const approve = useWriteContract(); const register = useWriteContract();
-  const approveReceipt = useWaitForTransactionReceipt({ hash: approve.data, chainId: requiredChainId });
-  const registerReceipt = useWaitForTransactionReceipt({ hash: register.data, chainId: requiredChainId });
-  const registrationHandled = useRef(false);
-  const joinRequested = useRef(false);
-  const registrationStarted = useRef(false);
-  const approved = effectiveTicket !== undefined && allowance !== undefined && allowance >= effectiveTicket;
-  useEffect(() => {
-    if (!approveReceipt.isSuccess) return;
-    void refetchAllowance();
-    if (!joinRequested.current || registrationStarted.current || !protocolAddress || !isAddress(sponsor)) return;
-    registrationStarted.current = true;
-    register.writeContract({ address: protocolAddress, abi: protocolAbi, functionName: "register", args: [sponsor as Address], chainId: requiredChainId });
-  }, [approveReceipt.isSuccess, refetchAllowance, register, sponsor]);
-  useEffect(() => {
-    if (!registerReceipt.isSuccess || registrationHandled.current) return;
-    registrationHandled.current = true;
-    joinRequested.current = false;
-    refresh();
-    onOpenDashboard();
-  }, [registerReceipt.isSuccess, refresh, onOpenDashboard]);
-  const isConfiguredGenesis = Boolean(genesisSponsor) && sponsor.toLowerCase() === genesisSponsor?.toLowerCase();
-  const validSponsor = sponsorAddressValid && (isConfiguredGenesis || Boolean(sponsorRead.data && sponsorRead.data.id > 0n));
-  const displayedBalance = balance;
-  const hasBalance = effectiveTicket !== undefined && displayedBalance !== undefined && displayedBalance >= effectiveTicket;
-  const busy = approve.isPending || approveReceipt.isLoading || register.isPending || registerReceipt.isLoading;
-  const handleJoin = () => {
-    if (!protocolAddress || !paymentToken || !effectiveTicket || !validSponsor || !hasBalance || busy) return;
-    registrationHandled.current = false;
-    joinRequested.current = true;
-    registrationStarted.current = false;
-    approve.reset();
-    register.reset();
-    if (approved) {
-      registrationStarted.current = true;
-      register.writeContract({ address: protocolAddress, abi: protocolAbi, functionName: "register", args: [sponsor as Address], chainId: requiredChainId });
-      return;
-    }
-    approve.writeContract({ address: paymentToken, abi: erc20Abi, functionName: "approve", args: [protocolAddress, effectiveTicket], chainId: requiredChainId });
-  };
-  const transactionError = (approve.error && (/user rejected|user denied/i.test(approve.error.message)
-    ? "The approval was cancelled in your wallet."
-    : /current chain.*does not match|chain mismatch/i.test(approve.error.message)
-      ? `Your wallet is on the wrong network. Switch it to BNB Smart Chain (chain ID ${requiredChainId}), then approve again.`
-    : /undefined.*invalid|address.*undefined/i.test(approve.error.message)
-      ? "The protocol or USDT contract address is unavailable. Refresh the page before approving."
-    : approve.error.message.split("\n")[0])) ?? (register.error && (/AlreadyRegistered/i.test(register.error.message)
-      ? "This wallet is already registered."
-      : /SponsorNotRegistered/i.test(register.error.message)
-        ? "The selected sponsor is not registered. Use a verified sponsor shown above."
-        : /insufficient.*balance|exceeds balance/i.test(register.error.message)
-          ? `Your wallet needs at least ${formatToken(ticket ?? 20n * tokenUnit)} USDT before it can register.`
-          : /allowance|approval/i.test(register.error.message)
-            ? `The USDT approval is missing or expired. Approve ${formatToken(ticket ?? 20n * tokenUnit)} USDT again.`
-            : /user rejected|user denied/i.test(register.error.message)
-              ? "Registration was cancelled in your wallet."
-              : /current chain.*does not match|chain mismatch/i.test(register.error.message)
-                ? `Your wallet is on the wrong network. Switch it to BNB Smart Chain (chain ID ${requiredChainId}), then register again.`
-              : register.error.message.split("\n")[0]));
-  const sponsorMessage = !sponsor ? "Paste the wallet address of the member who invited you." : !sponsorAddressValid ? "Enter a valid wallet address that is not your own." : sponsorRead.isLoading ? "Checking this sponsor on-chain…" : validSponsor ? "Sponsor verified on-chain." : "This address is not a registered member.";
-  const onRequiredChain = currentChain === requiredChainId;
-  const networkName = "BNB Smart Chain";
-  const price = effectiveTicket === undefined ? "20" : formatToken(effectiveTicket);
-  const stepDone = [Boolean(address && onRequiredChain), validSponsor && !editingSponsor, hasBalance, false];
-  const active = registered ? -1 : stepDone.findIndex(done => !done);
-  const progress = registered ? 100 : Math.round((stepDone.filter(Boolean).length / 4) * 100);
-  const lastTx = registerReceipt.data?.transactionHash ?? approveReceipt.data?.transactionHash;
-
-  const renderStep = (index: number, title: string, summary: ReactNode, body: ReactNode, action?: ReactNode) => {
-    const state = index === active ? "active" : stepDone[index] ? "done" : "locked";
-    return <li className={`wz-step is-${state}`} key={title}>
-      <div className="wz-marker">{state === "done" ? <Check size={15}/> : index + 1}</div>
-      <div className="wz-body">
-        <div className="wz-head"><h3>{title}</h3>{state === "done" ? <span className="wz-summary-line"><span>{summary}</span>{action}</span> : state === "locked" ? <span className="wz-muted">Waiting</span> : null}</div>
-        {state === "active" && <div className="wz-content">{body}{transactionError && <p className="error">{transactionError}</p>}</div>}
-      </div>
-    </li>;
-  };
-
-  return <motion.div {...fade}>
-    <section className="wz-hero">
-      <div className="wrap-wide">
-        <div className="environment-badge"><i/> BNB SMART CHAIN TESTNET</div>
-        <h1>{registered ? "You're a member." : "Create your membership"}</h1>
-        <p>{registered ? "Registration is complete and your dashboard is ready." : "Four short steps. Only the step you're on needs your attention."}</p>
-        <div className="wz-progress"><div><i style={{ width: `${progress}%` }}/></div><span>{registered ? "Complete" : `Step ${active + 1} of 4`}</span></div>
-      </div>
-    </section>
-
-    <section className="wz-band">
-      <div className="wrap-wide wz-layout">
-        {registered ? <div className="wz-success">
-          <span><Check size={26}/></span>
-          <h2>Welcome to Vellfire</h2>
-          <p>Your membership is recorded on-chain. Share your referral link from the dashboard to start building your team.</p>
-          <button className="pill" onClick={onOpenDashboard}>Open dashboard <ArrowRight size={16}/></button>
-          {registerReceipt.data && <a className="wz-link" href={`${explorerUrl}/tx/${registerReceipt.data.transactionHash}`} target="_blank" rel="noreferrer">View registration transaction <ExternalLink size={12}/></a>}
-        </div> : <ol className="wz-steps">
-          {renderStep(0, "Connect your wallet",
-            <>{shortAddress(address)} · {networkName}</>,
-            !address ? <>
-              <p>Use MetaMask, Trust Wallet, SafePal or any BSC-compatible wallet. Connecting is free and does not move any funds.</p>
-              <ConnectButton label="Connect wallet" accountStatus="address" chainStatus="none" showBalance={false}/>
-            </> : <>
-              <p>Your wallet is connected to another network. Switch to {networkName} to continue.</p>
-              <button className="pill" onClick={() => switchChain({ chainId: requiredChainId })}>Switch to {networkName}</button>
-            </>)}
-
-          {renderStep(1, "Confirm your sponsor",
-            <>{shortAddress(sponsor)}{isConfiguredGenesis ? " · Default sponsor" : refFromUrl ? " · From your invite link" : ""}</>,
-            <>
-              <p>Your sponsor is the member who invited you. It is recorded permanently and cannot be changed later.</p>
-              <label className="premium-input"><span>Sponsor wallet address</span><input value={sponsor} onChange={e => setSponsor(e.target.value.trim())} placeholder="0x…" spellCheck={false} autoComplete="off"/></label>
-              <p className={`hint ${validSponsor ? "ok" : ""}`}>{validSponsor && <Check size={14}/>} {sponsorMessage}</p>
-              {genesisSponsor && sponsor.toLowerCase() !== genesisSponsor.toLowerCase() && <button className="wz-link" onClick={() => setSponsor(genesisSponsor ?? "")}>No invite? Use the default sponsor</button>}
-              {editingSponsor && <button className="pill" disabled={!validSponsor} onClick={() => setEditingSponsor(false)}>Use this sponsor</button>}
-            </>,
-            <button className="wz-change" onClick={() => setEditingSponsor(true)}>Change</button>)}
-
-          {renderStep(2, "Fund your wallet",
-            <>{formatToken(displayedBalance)} USDT available</>,
-            <p>Your wallet needs at least {price} USDT plus a little BNB for fees. Current balance: {formatToken(displayedBalance)} USDT.</p>)}
-
-          {renderStep(3, "Join Vellfire",
-            null,
-            <>
-              <div className="wz-substeps">
-                <div className={approved ? "ok" : "current"}><span>{approved ? <Check size={13}/> : "A"}</span><div><b>Approve {price} USDT</b><em>Lets the contract take exactly the registration amount, nothing more.</em></div></div>
-                <div className={approved ? "current" : ""}><span>B</span><div><b>Confirm registration</b><em>Pays {price} USDT, records your sponsor and opens your dashboard.</em></div></div>
-              </div>
-              <p>Click once to start. Your wallet will request approval and registration confirmations in sequence.</p>
-              <button className="pill wide register-button" disabled={!protocolAddress || !paymentToken || !effectiveTicket || !validSponsor || !hasBalance || busy} onClick={handleJoin}>{approve.isPending ? "Confirm USDT approval…" : approveReceipt.isLoading ? "Approving USDT…" : register.isPending ? "Confirm registration…" : registerReceipt.isLoading ? "Joining…" : "Join Vellfire"}</button>
-            </>)}
-        </ol>}
-
-        <aside className="wz-summary">
-          <small>Summary</small>
-          <h3>Membership</h3>
-          <dl>
-            <div><dt>Wallet</dt><dd>{shortAddress(address)}</dd></div>
-            <div><dt>Network</dt><dd><i className={address && onRequiredChain ? "online" : ""}/>{address ? (onRequiredChain ? networkName : "Wrong network") : "—"}</dd></div>
-            <div><dt>Sponsor</dt><dd>{validSponsor ? shortAddress(sponsor) : "Not verified"}</dd></div>
-          </dl>
-          <ul className="wz-split">{allocation.map(a => <li key={a.name}><span><i className={a.tone}/>{a.name}</span><b>{a.value}.00</b></li>)}</ul>
-          <div className="review-total"><span>Total</span><b>{price} USDT</b></div>
-          <p className="wz-note"><ShieldCheck size={15}/> Enforced by the contract. If any rule fails, nothing is charged.</p>
-          {lastTx && <a className="wz-link" href={`${explorerUrl}/tx/${lastTx}`} target="_blank" rel="noreferrer">View latest transaction <ExternalLink size={12}/></a>}
-        </aside>
-      </div>
-    </section>
   </motion.div>;
 }
 
