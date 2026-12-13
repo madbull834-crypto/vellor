@@ -146,10 +146,10 @@ export function Join({ address, currentChain, token, ticket, participant, refres
       title: !address ? "Connect your wallet" : "Switch your network",
       result: address && shortAddress(address),
       body: !address ? <>
-        <p>This wallet will hold your membership and receive your income. Connecting is free and moves no funds.</p>
+        <p>This wallet holds your membership and receives your income. Connecting moves no funds.</p>
         <ConnectButton.Custom>{({ openConnectModal, mounted }) => <button className="pill jn-cta" disabled={!mounted} onClick={openConnectModal}>Connect wallet</button>}</ConnectButton.Custom>
       </> : <>
-        <p>Your wallet is connected to another network. Vellfire runs on {networkName}, chain ID {requiredChainId}.</p>
+        <p>Vellfire runs on {networkName}, chain ID {requiredChainId}.</p>
         <button className="pill jn-cta" disabled={network.isPending} onClick={() => network.switchChain({ chainId: requiredChainId })}>{network.isPending ? "Confirm in your wallet" : `Switch to ${networkName}`}</button>
         {network.error && <p className="jn-error" role="alert">The network was not switched. Try again, or choose {networkName} inside your wallet.</p>}
       </>,
@@ -158,7 +158,7 @@ export function Join({ address, currentChain, token, ticket, participant, refres
       title: "Confirm your sponsor",
       result: <><span>{shortAddress(sponsor)}</span>{!busy && <button className="jn-change" onClick={editSponsor}>Change</button>}</>,
       body: <>
-        <p>Your sponsor is the member who invited you. The contract records them permanently, so check the address before you confirm.</p>
+        <p>The member who invited you. This is permanent, so check the address.</p>
         {showSponsorForm ? <label className="jn-field"><span>Sponsor wallet address</span>
           <input value={sponsor} onChange={event => setSponsor(event.target.value.trim())} placeholder="0x…" spellCheck={false} autoComplete="off" aria-describedby="jn-sponsor-hint"/>
         </label> : <div className="jn-sponsor"><span>{isDefaultSponsor ? "Default sponsor" : refFromUrl && sponsor === refFromUrl ? "From your invite link" : "Chosen by you"}</span><code>{sponsor}</code></div>}
@@ -174,7 +174,7 @@ export function Join({ address, currentChain, token, ticket, participant, refres
       title: "Fund your wallet",
       result: <>{formatToken(balance)} USDT</>,
       body: <>
-        <p>Send the missing amount to your wallet on {networkName}. This page checks your balance and continues on its own.</p>
+        <p>Send what is missing to your wallet on {networkName}. This page continues once it arrives.</p>
         <dl className="jn-funds">
           <div><dt>USDT for your entry</dt><dd>{formatToken(balance)} of {price}</dd><dd className={hasBalance ? "ok" : ""}>{balance === undefined ? "Checking" : hasBalance ? "Ready" : "Needed"}</dd></div>
           <div><dt>BNB for network fees</dt><dd>{gas ? formatToken(gas.value, gas.decimals) : "—"}</dd><dd className={gas && hasGas ? "ok" : ""}>{gas === undefined ? "Checking" : hasGas ? "Ready" : "Needed"}</dd></div>
@@ -185,7 +185,7 @@ export function Join({ address, currentChain, token, ticket, participant, refres
     {
       title: "Pay and join",
       body: <>
-        <p>One click starts both transactions. Your wallet asks you to confirm each one.</p>
+        <p>Your wallet will ask you to confirm two transactions.</p>
         <ol className="jn-tx" aria-live="polite">
           <li className={`jn-is-${approvalState}`}><div><b>Approve {price} USDT</b><span>Limits the contract to exactly this amount</span></div><em>{txLabel[approvalState]}</em></li>
           <li className={`jn-is-${registrationState}`}><div><b>Register your membership</b><span>Pays the entry and records your sponsor</span></div><em>{txLabel[registrationState]}</em></li>
@@ -212,8 +212,8 @@ export function Join({ address, currentChain, token, ticket, participant, refres
       })}</ol>
     </div>
     {joined ? <section className="jn-stage jn-t3">
-      <div className="jn-say"><h2>Welcome to Vellfire</h2><p>The contract has divided your {price} USDT and recorded your place.</p></div>
-      <div className="jn-body"><p>Share your referral link from the dashboard to start your team.</p>
+      <div className="jn-say"><h2>Welcome to Vellfire</h2><p>Your {price} USDT entry is paid and your place is recorded.</p></div>
+      <div className="jn-body"><p>Your referral link is on the dashboard.</p>
         <div className="jn-actions"><button className="pill jn-cta" onClick={onOpenDashboard}>Open dashboard <ArrowRight size={16} strokeWidth={1.75}/></button>
           {registerReceipt.data && <TxLink hash={registerReceipt.data.transactionHash}>View registration</TxLink>}</div></div>
     </section> : current && <motion.section key={`${active}-${current.title}`} className={`jn-stage jn-t${active}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={enter.transition}>

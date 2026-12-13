@@ -25,12 +25,12 @@ export type SingleLegTeamMember = DirectReferral & {
 /** Labels for every reason code the contract passes to `_credit`. */
 export const incomeStreams = [
   { reason: "DIRECT_INCOME", name: "Working Matrix direct", note: "8 USDT from each direct referral except your 2nd, which funds your upgrade" },
-  { reason: "TEN_LEVEL_UPLINE", name: "Working Matrix upline", note: "The 10%, 4%, 2% and 0.5% Working Matrix levels" },
+  { reason: "TEN_LEVEL_UPLINE", name: "Working Matrix upline", note: "10%, 4%, 2%, then 0.5% for six more levels" },
   { reason: "WORKING_LEVEL_INCOME", name: "Working Pool level income", note: "80% of each Working level you complete (Level 2+), plus U1–U9 shares when your team completes levels" },
-  { reason: "SINGLE_LEG_INCOME", name: "Single-Leg income", note: "Net level rewards moved from the Single-Leg reserve" },
-  { reason: "NON_WORKING_MATRIX_INCOME", name: "Non-Working Matrix", note: "80% of each Non-Working level you complete in the global first-come-first-served queue, plus U1–U9 shares" },
+  { reason: "SINGLE_LEG_INCOME", name: "Single-Leg income", note: "A reward for each of ten levels, less the re-entry at Level 3" },
+  { reason: "NON_WORKING_MATRIX_INCOME", name: "Non-Working Matrix", note: "80% of each Non-Working level you complete, plus U1–U9 shares" },
   { reason: "REENTRY", name: "Non-Working re-entry", note: "From completed Non-Working Matrix cycles" },
-  { reason: "WEEKLY_SUPERSTAR", name: "Weekly Superstar", note: "The accumulated $1 registration fund for the weekly winner" },
+  { reason: "WEEKLY_SUPERSTAR", name: "Weekly Superstar", note: "The weekly prize fund, 1 USDT from every entry" },
   {
     reason: "FIVE_STAR_ROYALTY",
     name: "Phoenix Club royalty",

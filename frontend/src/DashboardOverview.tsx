@@ -18,7 +18,7 @@ export function Vault({ total, sources, children }: { total?: bigint; sources: I
       <div className="dh-vault-say"><h2>Lifetime income</h2><p className="dh-figure">{formatToken(total)}</p><span>USDT</span></div>
       <div className="dh-from">
         {paid.length ? <ul className="dh-bubbles">{paid.map(({ key, name, amount }) => <li key={key} className={`s-${key}`} style={{ "--d": Math.sqrt(Number(amount * 10_000n / largest) / 10_000) } as CSSProperties}><i/><b>{formatToken(amount)}</b><span>{name}</span></li>)}</ul>
-          : <p className="dh-vault-note">{total === undefined ? "Reading your income from the contract" : "Your first income drops a coin here"}</p>}
+          : <p className="dh-vault-note">{total === undefined ? "Reading your income from the contract" : "No income yet"}</p>}
         {total !== undefined && idle.length > 0 && <p className="dh-idle"><b>Not earned yet</b>{idle.map(({ key, name }) => <span key={key}>{name}</span>)}</p>}
       </div>
     </section>
@@ -28,8 +28,8 @@ export function Vault({ total, sources, children }: { total?: bigint; sources: I
 
 export function Invite({ link, copied, onCopy, onShare, shareText, directsLeft, explanation }: { link: string; copied: boolean; onCopy: () => void; onShare: () => void; shareText: string; directsLeft: number; explanation: string }) {
   return <section className="dh-invite">
-    <div><h2>{directsLeft > 0 ? `Invite ${directsLeft} more ${directsLeft === 1 ? "member" : "members"} to activate your income` : "Invite a member"}</h2>
-      <p>{directsLeft > 0 ? explanation : "Everyone who joins with your link becomes your direct referral, permanently."}</p></div>
+    <div><h2>{directsLeft > 0 ? `Invite ${directsLeft} more ${directsLeft === 1 ? "member" : "members"} to start upline income` : "Invite a member"}</h2>
+      <p>{directsLeft > 0 ? explanation : "Anyone who joins with your link is your direct, permanently."}</p></div>
     <div className="dh-invite-stub">
       <div className="dh-link"><code>{link}</code><button className="pill" onClick={onCopy}>{copied ? <Check size={16} strokeWidth={1.75}/> : <Copy size={16} strokeWidth={1.75}/>}{copied ? "Copied" : "Copy link"}</button></div>
       <div className="dh-share">

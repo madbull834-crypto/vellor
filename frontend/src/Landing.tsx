@@ -48,24 +48,24 @@ const ranks = [
 ];
 
 const steps = [
-  { title: "Bring your wallet", copy: "Connect MetaMask, Trust Wallet, SafePal, or another BSC-compatible wallet." },
-  { title: "Check your sponsor", copy: "Your invite link fills the address automatically. You confirm it before joining." },
-  { title: "Join on-chain", copy: "Approve the fixed entry and let the contract allocate it in the same transaction." },
-  { title: "Watch your network move", copy: "Follow every payment, your team's activity and your royalty from one live dashboard." },
+  { title: "Bring your wallet", copy: "MetaMask, Trust Wallet, SafePal or any BSC wallet." },
+  { title: "Check your sponsor", copy: "Your invite link fills this in. It is permanent, so check it." },
+  { title: "Join on-chain", copy: "Approve 20 USDT, then confirm your registration." },
+  { title: "Follow your income", copy: "See payments, team and royalty on your dashboard." },
 ];
 
 const proofs = [
-  { title: "Rules in public code", copy: "Allocations and reward logic are verifiable on-chain. Upgrades are controlled by the disclosed proxy owner." },
-  { title: "One transaction, fully settled", copy: "Your entry reaches every pool together. The whole transaction succeeds, or none of it does." },
-  { title: "Every number has a trail", copy: "Member activity, volume, and balances come directly from the chain and remain open to inspection." },
-  { title: "Your wallet stays yours", copy: "Income is paid straight to the wallet you control the moment it is earned. Only royalty waits for you to withdraw it." },
+  { title: "Rules in public code", copy: "Anyone can read how entries and rewards are split. The contract's owner can upgrade it." },
+  { title: "All or nothing", copy: "Your entry reaches all four funds in one transaction, or the payment fails." },
+  { title: "Every number has a trail", copy: "Members, volume and balances are read straight from the chain." },
+  { title: "Your wallet stays yours", copy: "Income is paid straight to it. Only royalty waits for you to withdraw." },
 ];
 
 const faqs = [
-  ["What does it cost to join?", "One fixed registration of 20 USDT on BNB Smart Chain."],
-  ["Who holds the funds?", "The smart contract holds and accounts for pool reserves. Payments follow the published contract logic, while implementation upgrades are controlled by the disclosed proxy owner."],
-  ["How are earnings paid?", "Each reward is recorded on-chain with a code for its type and paid straight to your wallet as it is earned (80% after the 15% royalty and 5% development share). Pool income is paid once it is reserve-backed and within your cap; rank club royalty is held until you withdraw it."],
-  ["Does this guarantee returns?", "No. Smart-contract participation carries financial, token, implementation, governance and network risk. Verify the deployment and independent reviews before participating."],
+  ["What does it cost to join?", "20 USDT, paid once, plus a little BNB for network fees."],
+  ["Who holds the funds?", "The smart contract holds the pool reserves. Its owner can upgrade the contract."],
+  ["How are earnings paid?", "Straight to your wallet: 80% to you, 15% to the star clubs and 5% to development. Pool income is paid once the reserve covers it and it fits your rank cap. You withdraw royalty yourself."],
+  ["Does this guarantee returns?", "No. You can lose the money you put in. Risks include the contract, the token, the network and upgrades by the owner. Check the contract and any independent reviews first."],
 ] as const;
 
 const Reveal = ({ children, className }: { children: ReactNode; className?: string }) =>
@@ -89,7 +89,7 @@ function Hero({ price, onLaunch, onIncome }: { price: string; onLaunch: () => vo
       <motion.div key={picked} className="v-read" aria-live="polite" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3 }}>
         <p><b>{fund ? fund.value : price}</b> USDT</p>
         <strong>{fund ? fund.name : "One entry, paid once"}</strong>
-        <span>{fund ? fund.note : "Twenty coins, four funds. Pick one to see its share"}</span>
+        <span>{fund ? fund.note : "Pick a coin to see its fund"}</span>
       </motion.div>
       <div className="v-picks" role="group" aria-label="Funds">{funds.map(({ key, name }, i) => <button key={key} className={`s-${key}`} aria-pressed={picked === i} onClick={() => pick(i)}><i/>{name}</button>)}</div>
     </div>
@@ -126,23 +126,23 @@ export function Landing({ memberCount, total, ticket, onLaunch }: { memberCount?
       </dl>
 
       <section className="v-sec" id="income">
-        <Reveal className="v-title"><h2>Four funds and five clubs pay members</h2><p>Every credit carries its own reason code on-chain, so you can see what triggered it and where it came from.</p></Reveal>
+        <Reveal className="v-title"><h2>Four funds and five clubs pay members</h2></Reveal>
         <div className="v-payers">{payers.map(({ key, name, value, streams }) => <Reveal key={key} className={`v-payer p-${key} s-${key}`}>
           <header><h3>{name}</h3><p><b>{value || "15%"}</b> {value ? "of every 20 USDT" : "of every payment"}</p></header>
           <ul>{streams.map(stream => <li key={stream.reason}><h4>{stream.name}</h4><p>{incomeNotes[stream.reason]}</p></li>)}</ul>
         </Reveal>)}</div>
-        <p className="v-note">Single-Leg, Working and Non-Working level rewards settle from their own reserves, up to your rank cap.</p>
+        <p className="v-note">Level rewards are paid from each fund's own reserve, up to your rank cap.</p>
       </section>
 
       <section className="v-pay" aria-labelledby="pay-title">
         <div className="v-sec">
-          <Reveal className="v-title"><h2 id="pay-title">A direct pays 8 USDT, and 6.40 reaches you</h2><p>Every payment is divided the same way before it leaves the contract. These are the shares of one direct reward.</p></Reveal>
+          <Reveal className="v-title"><h2 id="pay-title">A direct pays 8 USDT, and 6.40 reaches you</h2><p>Every payment is split the same way.</p></Reveal>
           <ul className="v-bubbles">{payout.map(({ key, share, label, amount }) => <li key={key} className={`s-${key}`} style={{ "--d": Math.sqrt(share / 80) } as CSSProperties}><i>{share === 80 && <b>{amount}</b>}</i><p>{share !== 80 && <b>{amount}</b>}<strong>{label}</strong><span>{share}% of the payment</span></p></li>)}</ul>
         </div>
       </section>
 
       <section className="v-ranks-wrap" id="ranks"><div className="v-sec">
-        <Reveal className="v-title"><h2>Each rank raises your ceiling</h2><p>Your rank sets the lifetime limit on pool income and places you in one of five royalty clubs. With 1 to 3 directs you are Kindling, which holds no club.</p></Reveal>
+        <Reveal className="v-title"><h2>Each rank raises your ceiling</h2><p>It sets your lifetime limit on pool income and your royalty club. With 1 to 3 directs you are Kindling, which has no club.</p></Reveal>
         <ol className="v-ranks">{ranks.map(({ rank, need, multiple, claim }) => <li key={rank}>
           <h3><Rank rank={rank}/></h3>
           <p>{need}</p>
@@ -160,7 +160,7 @@ export function Landing({ memberCount, total, ticket, onLaunch }: { memberCount?
       </section>
 
       <section className="v-sec v-proof" id="proof">
-        <Reveal className="v-title"><h2>Check it yourself</h2><p>Read the contract, follow the transactions, and compare the balances directly on BNB Smart Chain.</p>
+        <Reveal className="v-title"><h2>Check it yourself</h2>
           {protocolAddress && <a className="v-contract" href={`${explorerUrl}/address/${protocolAddress}`} target="_blank" rel="noreferrer"><span>Vellfire contract</span><code>{shortAddress(protocolAddress)}</code><ExternalLink size={16} strokeWidth={1.5}/></a>}
         </Reveal>
         <div className="v-proofs">{proofs.map(({ title, copy }) => <article key={title}><h3>{title}</h3><p>{copy}</p></article>)}</div>
@@ -173,7 +173,7 @@ export function Landing({ memberCount, total, ticket, onLaunch }: { memberCount?
 
       <section className="v-cta">
         <Wheel tones={entryTones}/>
-        <div><h2>Bring a wallet and a sponsor</h2><p>Connect a BSC wallet holding USDT (BEP-20), confirm your sponsor, and join in two wallet confirmations.</p><button className="pill" onClick={onLaunch}>Join Vellfire <ArrowRight size={18} strokeWidth={1.5}/></button></div>
+        <div><h2>Bring a wallet and a sponsor</h2><p>You need 20 USDT (BEP-20) and a little BNB for network fees.</p><button className="pill" onClick={onLaunch}>Join Vellfire <ArrowRight size={18} strokeWidth={1.5}/></button></div>
       </section>
     </main>
 

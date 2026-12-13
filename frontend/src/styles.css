@@ -35,8 +35,8 @@ p{text-wrap:pretty}b,strong{font-weight:600}
 /* Anything that sits on the deep green reads its colours from here. */
 .v-nav,.v-hero,.v-ranks-wrap,.v-proof,.vf-foot,.vf-top,.ov-band,.db-head,.jn-band,.db-empty-wrap{--ink:#f3f9f2;--ink-2:#bcd6c8;--ink-3:#a3c4b4;--line:rgba(243,249,242,.16);--line-2:rgba(243,249,242,.32);--card:var(--forest-2);--raise:var(--forest-3);--focus:var(--marigold);background:var(--forest);color:var(--ink)}
 
-/* Logo: the original lockup, unchanged. Mark file, Newsreader wordmark, size, gap and tracking stay as supplied. */
-.v-logo{display:inline-flex;flex:none;align-items:center;gap:10px;color:#f8f6f0;font-family:'Newsreader',Georgia,serif;font-size:24px;font-weight:500;letter-spacing:-.02em}
+/* Logo: the original lockup, unchanged. Mark file, Newsreader wordmark, colours and proportions stay as supplied; only the overall size changes. */
+.v-logo{display:inline-flex;flex:none;align-items:center;gap:13px;color:#f8f6f0;font-family:'Newsreader',Georgia,serif;font-size:32px;font-weight:500;letter-spacing:-.02em}.v-logo img{width:45px;height:45px}
 .foot-brand{display:flex;align-items:center;gap:16px;color:#f8f6f0}.foot-brand b{font-family:'Newsreader',Georgia,serif;font-size:56px;font-weight:400;line-height:1;letter-spacing:-.03em}
 
 /* Controls */
@@ -138,7 +138,7 @@ footer.vf-foot{display:grid;grid-template-columns:1fr 1fr;gap:40px 64px;padding:
 .jn-band .jn-change{color:var(--ink)}
 .jn-link,.jn-change{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-size:15px;font-weight:500;text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:4px}.jn-change{min-height:32px;font-size:14px}.jn-link:hover,.jn-change:hover{text-decoration-color:currentColor}
 .jn-field,.premium-input{display:grid;gap:8px;margin-top:20px;color:var(--ink-2);font-size:14px;line-height:20px}
-.jn-field input,.premium-input input,.my-team-tools input,.ledger-filters select{width:100%;min-height:52px;padding:0 18px;border:1.5px solid var(--line-2);border-radius:16px;background:var(--card);color:var(--ink);font-size:16px;transition:border-color 160ms var(--ease)}.jn-field input,.premium-input input{font-family:var(--mono);font-size:15px}
+.jn-field input,.premium-input input,.my-team-tools input{width:100%;min-height:52px;padding:0 18px;border:1.5px solid var(--line-2);border-radius:16px;background:var(--card);color:var(--ink);font-size:16px;transition:border-color 160ms var(--ease)}.jn-field input,.premium-input input{font-family:var(--mono);font-size:15px}
 input::placeholder{color:var(--ink-3)}input:hover,select:hover{border-color:var(--ink-3)!important}
 .jn-sponsor{display:grid;gap:4px;margin-top:20px;padding:16px 20px;border-radius:16px;background:var(--raise);font-size:14px}.jn-sponsor code{color:var(--ink);overflow-wrap:anywhere}
 .jn-hint{display:flex;align-items:center;gap:8px;min-height:24px;margin-top:12px;font-size:15px;line-height:20px}.jn-hint.ok,.jn-funds .ok{color:var(--green)}.jn-hint.bad,.jn-error,.db-error,.dh-royalty-error{color:var(--red)}.jn-error{margin-top:16px;font-size:15px}
@@ -165,7 +165,7 @@ input::placeholder{color:var(--ink-3)}input:hover,select:hover{border-color:var(
 }
 @media(max-width:640px){
   :root{--pad:16px;--gutter:8px;--r-card:24px;--r-panel:28px}
-  .v-nav{height:68px;gap:8px}.v-nav nav{padding-inline:20px}.v-logo{font-size:21px}.v-nav .v-logo img,.vf-top .v-logo img{width:30px;height:30px}.v-launch{padding:0 16px;font-size:15px}
+  .v-nav{height:68px;gap:8px}.v-nav nav{padding-inline:20px}.v-logo{gap:10px;font-size:26px}.v-logo img{width:37px;height:37px}.v-launch{padding:0 16px;font-size:15px}
   .v-hero{height:calc(100svh - 68px);min-height:700px;max-height:860px}.v-intro{gap:20px;padding:16px 16px 0}.v-intro .pill{min-height:48px;padding:0 20px}.v-intro .pill.quiet{display:none}.coin-wheel{--radius:92vw}.v-hero .v-flat{width:214vw;top:84%}
   .v-hub{inset:auto 12px 16px;gap:12px}.v-read{max-width:280px;padding:0}.v-read p b{font-size:120px}.v-read strong{margin-top:6px;font-size:18px;line-height:24px}.v-read span{font-size:15px;line-height:21px;min-height:42px}.v-picks{display:grid;grid-template-columns:1fr 1fr;width:100%}.v-picks button{padding:0 12px;font-size:14px}
   .v-sec,.v-pay .v-sec{padding-block:80px}.v-title p{font-size:17px;line-height:26px}.v-figures{grid-template-columns:1fr 1fr;gap:8px}.v-figures>div{min-height:116px;padding:18px}

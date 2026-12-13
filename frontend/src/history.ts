@@ -40,12 +40,12 @@ function creditSource(reason: string, account: string, joined: EventOf<"join"> |
         : { member, depth, note: `${Label} joining in your team · upline share` };
     }
     case "REENTRY": return { member, note: `Non-Working re-entry cycle, triggered by ${label} joining your team` };
-    case "WORKING_LEVEL_INCOME": return { note: "Moved from your Working pool: Working levels you reached and U1–U9 shares from your team" };
-    case "SINGLE_LEG_INCOME": return { note: "Moved from your Single-Leg pool: Single-Leg levels you reached and Upline 1/2 shares from your directs' line" };
-    case "NON_WORKING_MATRIX_INCOME": return { note: "Moved from your Non-Working pool: Non-Working levels you reached and upline shares from your team" };
+    case "WORKING_LEVEL_INCOME": return { note: "Your Working levels and U1–U9 shares from your team" };
+    case "SINGLE_LEG_INCOME": return { note: "Your Single-Leg levels and upline shares from two levels below you" };
+    case "NON_WORKING_MATRIX_INCOME": return { note: "Your Non-Working levels and U1–U9 shares from your team" };
     case "STAR_CLUB_ROYALTY": return { note: "Your rank club's share of 3% of every member's withdrawal" };
     case "FIVE_STAR_ROYALTY": return { note: "Your Phoenix Club's weighted share of 3% of every member's withdrawal" };
-    case "WEEKLY_SUPERSTAR": return { note: "Weekly Superstar winner: the accumulated $1-per-registration fund" };
+    case "WEEKLY_SUPERSTAR": return { note: "Weekly Superstar prize, 1 USDT from every entry" };
     default: return { note: "Protocol reward" };
   }
 }
@@ -104,12 +104,12 @@ export function buildPoolSources(events: ProtocolEvent[], address: Address, pool
     if (pool === 1) {
       const upline = BigInt(SINGLE_LEG_UPLINE[row.level - 1] ?? 0) * tokenUnit * 2n / 3n;
       share = own ? amount - 2n * upline : upline;
-      note = own ? `You reached Single-Leg Level ${row.level} — your level income` : `${who} reached Single-Leg Level ${row.level} — your Upline ${depth} share`;
+      note = own ? `You reached Single-Leg Level ${row.level}, your level income` : `${who} reached Single-Leg Level ${row.level}, your Upline ${depth} share`;
     } else {
       share = own ? amount * 8n / 10n : depth === 1 ? amount / 10n : amount / 80n;
       note = own
-        ? `You reached ${POOL_NAMES[pool]} Level ${row.level} — your 80% of the level's distributable`
-        : `${who} reached ${POOL_NAMES[pool]} Level ${row.level} — your ${depth === 1 ? "U1 10%" : `U${depth} 1.25%`} share`;
+        ? `You reached ${POOL_NAMES[pool]} Level ${row.level}, your 80% share`
+        : `${who} reached ${POOL_NAMES[pool]} Level ${row.level}, your ${depth === 1 ? "U1 10%" : `U${depth} 1.25%`} share`;
     }
     items.push({
       own, pool, level: row.level, levelAmount: row.amount, share: share.toString(), note,
