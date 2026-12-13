@@ -1,9 +1,9 @@
 import { create } from "zustand";
 
-type View = "landing" | "overview" | "participate" | "referrals" | "mechanics";
+type View = "landing" | "overview" | "participate" | "referrals";
 type UiState = { view: View; setView: (view: View) => void };
 
-const views: View[] = ["landing", "overview", "participate", "referrals", "mechanics"];
+const views: View[] = ["landing", "overview", "participate", "referrals"];
 const initial = typeof location !== "undefined" ? location.hash.slice(1) : "";
 
 export const useUi = create<UiState>((set) => ({

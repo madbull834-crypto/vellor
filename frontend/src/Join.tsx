@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { ArrowRight, Check, Coins, Copy, ExternalLink, UserRoundCheck, Wallet } from "lucide-react";
+import { ArrowRight, Check, Copy, ExternalLink } from "lucide-react";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { useBalance, useReadContract, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { chainId as requiredChainId, explorerUrl, genesisSponsor, protocolAddress } from "./config";
 import { erc20Abi, protocolAbi } from "./contracts/abi";
-import { pieces } from "./GoldBar";
+import { CoinRow, entryTones, funds } from "./Coins";
 import { formatToken, memberCode, shortAddress } from "./utils/format";
 
 const networkName = "BSC testnet";
@@ -32,9 +32,9 @@ function writeError(error: Error | null, action: "approval" | "registration", pr
   return message.split("\n")[0];
 }
 
-/** The bar and the record it certifies. One hallmark is struck into the gold for each finished step. */
-function Certificate({ struck, price, holder, sponsor, participant }: { struck: boolean[]; price: string; holder?: Address; sponsor?: string; participant?: Participant }) {
-  const marks = [Wallet, UserRoundCheck, Coins, Check];
+/** The entry as a ticket, with the record it creates on the stub. Each finished step sets five of the twenty coins. */
+function Ticket({ struck, price, holder, sponsor, participant }: { struck: boolean[]; price: string; holder?: Address; sponsor?: string; participant?: Participant }) {
+  const lit = struck.filter(Boolean).length * 5;
   const joined = participant && participant.joinedAt > 0n ? new Date(Number(participant.joinedAt) * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : undefined;
   const rows = [
     ["Member", participant ? memberCode(participant.id) : undefined, "Assigned when you join"],
@@ -42,14 +42,12 @@ function Certificate({ struck, price, holder, sponsor, participant }: { struck: 
     ["Sponsor", sponsor && shortAddress(sponsor), "Not confirmed"],
     joined ? ["Joined", joined, ""] : ["Network", networkName, ""],
   ] as const;
-  return <aside className="jn-cert" aria-label="Your membership record">
-    <header><h2>{participant ? "Certificate of membership" : "Your membership"}</h2><img src="/brand/vellfire-mark.svg" alt="" width={32} height={32}/></header>
-    <div className="jn-bar" aria-hidden="true">
-      <div className="ingot-metal">{pieces.map(({ name, value }, i) => <div key={name} className={`ingot-piece p${i + 1}`} style={{ flexGrow: value }}><b>{value}</b></div>)}</div>
-      <div className="jn-marks">{marks.map((Mark, i) => <i key={i} className={struck[i] ? "jn-struck" : ""}><Mark size={16} strokeWidth={1.75}/></i>)}</div>
+  return <aside className="jn-ticket" aria-label="Your membership record">
+    <div className="jn-ticket-main">
+      <header><img src="/brand/vellfire-mark-ink.svg" alt="" width={40} height={40}/><p><strong>{participant ? "Certificate of membership" : "Your entry ticket"}</strong><span>{lit} of 20 coins set</span></p><b>{price} <small>USDT</small></b></header>
+      <CoinRow tones={entryTones.map((tone, i) => i < lit ? tone : undefined)}/>
+      <ul>{funds.map(({ key, name, value }) => <li key={key}><i className={`s-${key}`}/>{name}<b>{value}</b></li>)}</ul>
     </div>
-    <ul className="jn-split">{pieces.map(({ name, value }, i) => <li key={name}><i className={`p${i + 1}`}/><span>{name}</span><b>{value} USDT</b></li>)}</ul>
-    <div className="jn-total"><span>Entry, paid once</span><b>{price} USDT</b></div>
     <dl>{rows.map(([label, value, empty]) => <div key={label}><dt>{label}</dt><dd className={value ? "" : "jn-unset"}>{value || empty}</dd></div>)}</dl>
   </aside>;
 }
@@ -199,27 +197,29 @@ export function Join({ address, currentChain, token, ticket, participant, refres
     },
   ];
 
+  const stepNames = ["Connect wallet", "Confirm sponsor", "Fund wallet", "Pay and join"];
+  const current = steps[active];
   return <motion.div {...enter} className="jn">
-    <div className="jn-main">
-      {joined ? <section className="jn-welcome">
-        <h1>Your membership is on record</h1>
-        <p>The contract has divided your {price} USDT and recorded your place. Share your referral link from the dashboard to start your team.</p>
-        <div className="jn-actions"><button className="pill jn-cta" onClick={onOpenDashboard}>Open dashboard <ArrowRight size={16} strokeWidth={1.75}/></button>
-          {registerReceipt.data && <TxLink hash={registerReceipt.data.transactionHash}>View registration</TxLink>}</div>
-      </section> : <>
-        <header className="jn-intro"><h1>Create your membership</h1><p>One {price} USDT entry, paid once. Each step you finish strikes a hallmark into your bar.</p></header>
-        <ol className="jn-steps">{steps.map(({ title, result, body }, i) => {
-          const state = i === active ? "active" : done[i] ? "done" : "next";
-          return <li key={i} className={`jn-is-${state}`} aria-current={state === "active" ? "step" : undefined}>
-            <span className="jn-num">{state === "done" ? <Check size={18} strokeWidth={1.75} aria-label="Done"/> : i + 1}</span>
-            <div className="jn-step">
-              <div className="jn-head"><h2>{i === 0 && state !== "active" ? "Connect your wallet" : title}</h2>{state === "done" && result && <span className="jn-result">{result}</span>}</div>
-              {state === "active" && <motion.div key={`${i}-${title}`} className="jn-body" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={enter.transition}>{body}</motion.div>}
-            </div>
-          </li>;
-        })}</ol>
-      </>}
+    <div className="jn-band">
+      <h1>{joined ? "Your membership is on record" : "Create your membership"}</h1>
+      <ol className="jn-track">{steps.map(({ result }, i) => {
+        const state = i === active ? "active" : done[i] || joined ? "done" : "next";
+        return <li key={i} className={`jn-t${i} jn-is-${state}`} aria-current={state === "active" ? "step" : undefined}>
+          <i>{state === "done" ? <Check size={30} strokeWidth={2.5} aria-label="Done"/> : i + 1}</i>
+          <strong>{stepNames[i]}</strong>
+          {state === "done" && !joined && result && <span className="jn-result">{result}</span>}
+        </li>;
+      })}</ol>
     </div>
-    <Certificate struck={joined ? [true, true, true, true] : done} price={price} holder={address} sponsor={participant ? participant.sponsor === zeroAddress ? undefined : participant.sponsor : done[1] || joined ? sponsor : undefined} participant={participant}/>
+    {joined ? <section className="jn-stage jn-t3">
+      <div className="jn-say"><h2>Welcome to Vellfire</h2><p>The contract has divided your {price} USDT and recorded your place.</p></div>
+      <div className="jn-body"><p>Share your referral link from the dashboard to start your team.</p>
+        <div className="jn-actions"><button className="pill jn-cta" onClick={onOpenDashboard}>Open dashboard <ArrowRight size={16} strokeWidth={1.75}/></button>
+          {registerReceipt.data && <TxLink hash={registerReceipt.data.transactionHash}>View registration</TxLink>}</div></div>
+    </section> : current && <motion.section key={`${active}-${current.title}`} className={`jn-stage jn-t${active}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={enter.transition}>
+      <div className="jn-say"><span>Step {active + 1} of 4</span><h2>{current.title}</h2></div>
+      <div className="jn-body">{current.body}</div>
+    </motion.section>}
+    <Ticket struck={joined ? [true, true, true, true] : done} price={price} holder={address} sponsor={participant ? participant.sponsor === zeroAddress ? undefined : participant.sponsor : done[1] || joined ? sponsor : undefined} participant={participant}/>
   </motion.div>;
 }

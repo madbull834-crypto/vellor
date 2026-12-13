@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
-import { BookOpen, House, Plus, UserPlus, ArrowRight, ArrowUpRight, Award, Check, ChevronLeft, ChevronRight, Clock, Coins, Copy, Crown, ExternalLink, Layers, LayoutGrid, Lock, LockOpen, Network, Share2, ShieldCheck, TrendingUp, Trophy, UserRoundCheck, Users, Wallet, WalletCards, Zap } from "lucide-react";
+import { House, Plus, UserPlus, ArrowRight, ArrowUpRight, Award, Check, ChevronLeft, ChevronRight, Clock, Coins, Copy, Crown, ExternalLink, Layers, LayoutGrid, Lock, LockOpen, Network, Share2, ShieldCheck, TrendingUp, Trophy, UserRoundCheck, Users, Wallet, WalletCards, Zap } from "lucide-react";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { useAccount, usePublicClient, useReadContract, useReadContracts, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
 import { chainId as requiredChainId, deploymentError, explorerUrl, protocolAddress, walletConnectEnabled } from "./config";
@@ -13,10 +13,10 @@ import { formatToken, memberCode, shortAddress, tokenUnit } from "./utils/format
 import { incomeName, incomeStreams, useClubFunds, useLedger, usePoolSources, useRecentIncome, type CreditSource, type LedgerFilter } from "./income";
 import { useOnchainDirects, useOnchainIncome, useOnchainTeam, useProtocolRules, useSingleLegLine, type ProtocolRules, type RankRule } from "./onchain";
 import { Figures, Goal, Invite, Vault, type IncomeShare } from "./DashboardOverview";
-import { GoldBar } from "./GoldBar";
 import { Join } from "./Join";
 import { Landing } from "./Landing";
 import { SiteFooter } from "./SiteFooter";
+import { TicketSplit, Wheel } from "./Coins";
 
 const configured = Boolean(protocolAddress);
 const fade = { initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 }, transition: { duration: .4, ease: [.25, .1, .25, 1] } } as const;
@@ -54,32 +54,26 @@ export default function App() {
   const isRegistered = Boolean(participant && participant.id > 0n);
 
   const nav = isRegistered
-    ? [["overview", "Home"], ["referrals", "Dashboard"], ["mechanics", "Mechanics"]] as const
-    : [["overview", "Home"], ["participate", "Join"], ["referrals", "Network"], ["mechanics", "Mechanics"]] as const;
+    ? [["overview", "Home"], ["referrals", "Dashboard"]] as const
+    : [["overview", "Home"], ["participate", "Join"], ["referrals", "Network"]] as const;
 
   if (view === "landing") return <Landing memberCount={memberCount} total={total} ticket={ticket} onLaunch={() => setView(isRegistered ? "referrals" : "overview")}/>;
 
-  const navIcons = { overview: House, participate: UserPlus, referrals: LayoutGrid, mechanics: BookOpen } as const;
-  const currentLabel = nav.find(([key]) => key === view)?.[1] ?? "Vellfire";
+  const navIcons = { overview: House, participate: UserPlus, referrals: LayoutGrid } as const;
 
   return <div className="shell">
-    <aside className="vf-side">
-      <button className="v-logo" onClick={() => setView("landing")} aria-label="Vellfire home"><img src="/brand/vellfire-mark.svg" alt="" width={34} height={34}/>Vellfire</button>
-      <nav aria-label="Main">{nav.map(([key, label]) => { const Icon = navIcons[key]; return <button key={key} className={view === key ? "active" : ""} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}><Icon size={18} strokeWidth={1.6} aria-hidden="true"/>{label}</button>; })}</nav>
-      <p>BSC testnet<span>Test USDT has no value</span></p>
-    </aside>
-    <div className="vf-stage">
     <header className="vf-top">
-      <button className="v-logo" onClick={() => setView("landing")} aria-label="Vellfire home"><img src="/brand/vellfire-mark-ink.svg" alt="" width={30} height={30}/>Vellfire</button>
-      <b>{currentLabel}</b>
-      <ConnectButton accountStatus="address" chainStatus="none" showBalance={false} label="Connect wallet"/>
+      <button className="v-logo" onClick={() => setView("landing")} aria-label="Vellfire home"><img src="/brand/vellfire-mark.svg" alt="" width={34} height={34}/>Vellfire</button>
+      <nav aria-label="Main">{nav.map(([key, label]) => { const Icon = navIcons[key]; return <button key={key} className={`nav-${key}${view === key ? " active" : ""}`} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}><i><Icon size={18} strokeWidth={2} aria-hidden="true"/></i>{label}</button>; })}</nav>
+      <div className="vf-right"><span className="vf-net" title="Test USDT has no value">BSC testnet</span>
+      <ConnectButton accountStatus="address" chainStatus="none" showBalance={false} label="Connect wallet"/></div>
     </header>
 
     {!configured && <div className={`ribbon ${deploymentError ? "ribbon-warn" : ""}`}>{deploymentError ?? <>Interface ready. Set <code>VITE_PROTOCOL_ADDRESS</code> after deployment and live reads and transactions switch on.</>}</div>}
     {!walletConnectEnabled && !isConnected && <div className="ribbon">Connect any injected EVM wallet. On mobile, open this page inside SafePal, MetaMask, Trust Wallet, Binance Wallet, or another wallet's DApp browser.</div>}
     <main>
       <AnimatePresence mode="wait">
-        {view === "overview" && <Overview key="overview" memberCount={memberCount} total={total} ticket={ticket} registered={isRegistered} onParticipate={() => setView("participate")} onDashboard={() => setView("referrals")} onMechanics={() => setView("mechanics")}/>}
+        {view === "overview" && <Overview key="overview" memberCount={memberCount} total={total} ticket={ticket} registered={isRegistered} onParticipate={() => setView("participate")} onDashboard={() => setView("referrals")}/>}
         {view === "participate" && <Join
           key="participate"
           address={address}
@@ -91,12 +85,10 @@ export default function App() {
           onOpenDashboard={() => setView("referrals")}
         />}
         {view === "referrals" && <Referrals key="referrals" address={address} participant={participant} onParticipate={() => setView("participate")}/>}
-        {view === "mechanics" && <Mechanics key="mechanics"/>}
       </AnimatePresence>
     </main>
 
     <SiteFooter note={<>Running on BNB Smart Chain testnet. Registration uses test USDT, which has no value. The protocol promises no returns.</>}/>
-    </div>
   </div>;
 }
 
@@ -108,15 +100,15 @@ const faqs = [
   ["Does this guarantee returns?", "No. Participation carries financial, token, contract, governance and network risk. Verify the deployment and independent reviews first."],
 ] as const;
 
-function Overview({ memberCount, total, ticket, registered, onParticipate, onDashboard, onMechanics }: { memberCount?: bigint; total?: bigint; ticket?: bigint; registered: boolean; onParticipate: () => void; onDashboard: () => void; onMechanics: () => void }) {
+function Overview({ memberCount, total, ticket, registered, onParticipate, onDashboard }: { memberCount?: bigint; total?: bigint; ticket?: bigint; registered: boolean; onParticipate: () => void; onDashboard: () => void }) {
   const primary = registered ? { label: "Open dashboard", onClick: onDashboard } : { label: "Start joining", onClick: onParticipate };
   const price = ticket === undefined ? "20" : formatToken(ticket);
   return <motion.div {...fade} className="vf-ov">
-    <section className="ov-top">
+    <div className="ov-band"><section className="ov-top">
       <h1>{registered ? "Your membership, piece by piece" : `A ${price} USDT entry, and where all of it goes`}</h1>
-      <div className="v-actions"><button className="pill" onClick={primary.onClick}>{primary.label}</button><button className="v-link" onClick={onMechanics}>Read the reward rules</button></div>
+      <div className="v-actions"><button className="pill" onClick={primary.onClick}>{primary.label}</button></div>
     </section>
-    <GoldBar/>
+    <TicketSplit/></div>
     <dl className="v-figures">
       <div><dt>Members</dt><dd>{memberCount?.toLocaleString() ?? "—"}</dd></div>
       <div><dt>USDT processed</dt><dd>{total === undefined ? "—" : formatToken(total)}</dd></div>
@@ -168,7 +160,7 @@ function RoyaltyWeekTimer({ endsAt, closes }: { endsAt: number; closes: string }
   const minutes = Math.floor(seconds % 3_600 / 60);
   const secs = seconds % 60;
   const two = (value: number) => value.toString().padStart(2, "0");
-  return <div className="royalty-week-timer">
+  return <div className="royalty-week-timer stage">
     <span><Clock size={19}/></span>
     <div><small>Current royalty week closes in</small><b>{days}d {two(hours)}h {two(minutes)}m {two(secs)}s</b><em>{closes}</em></div>
     <i>All five club funds distribute after close</i>
@@ -574,7 +566,6 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
       </div>
       <div className="ti-cap">
         <svg viewBox="0 0 100 100" aria-hidden="true">
-          <defs><linearGradient id="tiRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#d9a92e"/><stop offset=".6" stopColor="#d9a92e"/><stop offset="1" stopColor="#d9a92e"/></linearGradient></defs>
           <circle cx="50" cy="50" r="44" className="track"/>
           <circle cx="50" cy="50" r="44" className="value" strokeDasharray={ring} strokeDashoffset={ring * (1 - capPercent / 100)}/>
         </svg>
@@ -596,8 +587,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
   </section>;
 
   return <motion.div {...fade} className="dash">
-    <section className="db-head">
-      <div className="wrap-wide">
+    <header className="db-head">
         <div className="db-head-row">
           <div>
             <h1 className="db-greeting">Member {memberCode(participant!.id)}</h1>
@@ -607,15 +597,14 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
               <span>Joined {joined}</span>
               <span>Sponsor {participant!.sponsor === zeroAddress ? "Genesis" : shortAddress(participant!.sponsor)}</span>
               <button onClick={() => copyText(address, "address")} title="Copy wallet address">{shortAddress(address)} {copied === "address" ? <Check size={14}/> : <Copy size={14}/>}</button>
+              <a href={`${explorerUrl}/address/${address}`} target="_blank" rel="noreferrer">View on explorer <ExternalLink size={13}/></a>
             </div>
           </div>
-          <a className="db-explorer" href={`${explorerUrl}/address/${address}`} target="_blank" rel="noreferrer">View on explorer <ExternalLink size={13}/></a>
         </div>
-        <div className="db-tabs" role="tablist" aria-label="Dashboard sections">{tabs.map(([key, label, short, Icon]) => <button key={key} role="tab" aria-selected={tab === key} aria-label={label} className={tab === key ? "active" : ""} onClick={() => setTab(key)}><Icon size={16} aria-hidden="true"/><span className="tab-label-long">{label}</span><span className="tab-label-short" aria-hidden="true">{short}</span></button>)}</div>
-      </div>
-    </section>
+        <div className="db-tabs" role="tablist" aria-label="Dashboard sections">{tabs.map(([key, label, short, Icon]) => <button key={key} role="tab" aria-selected={tab === key} aria-label={label} className={`tab-${key}${tab === key ? " active" : ""}`} onClick={() => setTab(key)}><i><Icon size={28} strokeWidth={1.75} aria-hidden="true"/></i><span className="tab-label-long">{label}</span><span className="tab-label-short" aria-hidden="true">{short}</span></button>)}</div>
+    </header>
 
-    <section className="db-body"><div className="wrap-wide">
+    <section className="db-body"><div>
       {tab === "overview" && <div className="dh">
         <Vault total={allIncomeTotal} sources={allIncome}>
           <h2>Royalty balance</h2>
@@ -629,6 +618,23 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
 
         <Invite link={link} copied={copied === "link"} onCopy={() => copyText(link, "link")} onShare={share} shareText={shareText} directsLeft={Math.max(0, rules.activationDirects - directCount)}
           explanation={`Your 1st direct pays you ${formatToken(rules.workingAllocation * rules.directShareBps / 10_000n)} USDT. Your ${rules.upgradeDirect === 2 ? "2nd" : `#${rules.upgradeDirect}`} funds your upgrade into Working Level 2, and every direct after that pays you again.`}/>
+
+        <section className="dh-matrix-systems" aria-labelledby="matrix-systems-title">
+          <header>
+            <div><small>Your pool systems</small><h2 id="matrix-systems-title">Matrices and global line</h2></div>
+            <button className="db-text-btn" onClick={() => setTab("network")}>Open network <ArrowRight size={14}/></button>
+          </header>
+          <div className="dh-matrix-grid">
+            {([
+              { key: "working", name: "Working Matrix", level: working ?? 0, max: 15, structure: "Unlimited paid positions", note: "Every unlocked level remains open after its upgrade is funded." },
+              { key: "nonworking", name: "Non-Working Matrix", level: nonWorkingShown, max: 15, structure: "Unlimited global queue", note: "Each level fills first come, first served, then advances automatically." },
+              { key: "single", name: "Single-Leg", level: singleLegLevel, max: 10, structure: "Unlimited global line", note: "Everyone who joins after your position contributes to its progress." },
+            ] as const).map(({ key, name, level, max, structure, note }) => <button key={key} className={`dh-matrix-card ${key}`} onClick={() => { setNetworkView(key); setTab("network"); }}>
+              <Wheel tones={Array.from({ length: max }, (_, i) => i < level ? key : undefined)}><b>{level}</b><span>of {max} levels</span></Wheel>
+              <span className="dh-matrix-copy"><b>{name}</b><small>{structure}</small><em>{note}</em></span>
+            </button>)}
+          </div>
+        </section>
 
         <div className="dh-goals">
           {topRank ? <Goal label="Rank" title={<><Rank rank={5}/>, the highest rank</>} note="Your Royalty Club income keeps growing with your team." action={{ label: "Royalty", onClick: () => setTab("royalty") }}/>
@@ -668,7 +674,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
       </div>}
 
       {tab === "earnings" && <div className="db-stack">
-        <div className="db-summary">
+        <div className="db-summary stage">
           <div className="primary"><span className="db-sum-icon"><Wallet size={16}/></span><small>Available to withdraw</small><b>{formatToken(availableBalance)} <em>USDT</em></b><span>You receive {formatToken(fees.net)} USDT after fees</span><button className="pill" disabled={!availableBalance || claimBusy} onClick={doClaim}>{claimBusy ? "Withdrawing" : "Withdraw"} {!claimBusy && <ArrowUpRight size={15}/>}</button></div>
           <div><span className="db-sum-icon"><Layers size={16}/></span><small>Pool income included</small><b>{formatToken(teamIncome.movable)} <em>USDT</em></b><span>{lockedPoolIncome > 0n ? `${formatToken(lockedPoolIncome)} USDT remains locked by its direct requirement, reserve or rank cap` : "Single-Leg, Working and Non-Working are added automatically"}</span></div>
           <div><span className="db-sum-icon"><TrendingUp size={16}/></span><small>Lifetime earned</small><b>{history.data ? formatToken(BigInt(history.data.lifetimeCredited)) : "—"} <em>USDT</em></b><span>{history.data ? `${formatToken(BigInt(history.data.claims.net))} USDT paid to you after fees` : "Reading from the contract"}</span></div>
@@ -727,7 +733,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
         </div>}
       </div>}
 
-      {tab === "network" && <div className="tile matrix dashboard-network db-network">
+      {tab === "network" && <div className={`db-network stage net-${networkView}`}>
         <div className="db-seg" role="tablist" aria-label="Network system">
           {([["working", "Working Matrix", `${directCount}/2 activation`], ["nonworking", "Non-Working", `Level ${nonWorkingShown}/15`], ["single", "Single Leg", `Level ${singleLeg ?? 0}/10`], ["reentry", "Re-entry", `${singleLegReentries?.toString() ?? "0"} re-entr${singleLegReentries === 1n ? "y" : "ies"}`]] as const).map(([key, label, meta]) => <button key={key} className={networkView === key ? "active" : ""} onClick={() => setNetworkView(key)}><b>{label}</b><span>{meta}</span></button>)}
         </div>
@@ -917,7 +923,7 @@ function IncomeLedger({ address, lifetime, withdrawn, withdrawals, balance, lock
   const when = (block: string) => times.data?.[block] ? new Date(times.data[block] * 1000).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : `Block ${Number(block).toLocaleString()}`;
 
   return <div className="db-stack">
-    <div className="db-summary ledger-summary">
+    <div className="db-summary stage ledger-summary">
       <div className="primary"><span className="db-sum-icon"><TrendingUp size={16}/></span><small>Lifetime earned</small><b>{formatToken(lifetime)} <em>USDT</em></b><span>Every income credited to you</span></div>
       <div><span className="db-sum-icon"><ArrowUpRight size={16}/></span><small>Paid out</small><b>{formatToken(withdrawn)} <em>USDT</em></b><span>{withdrawals ? `Before fees, including ${withdrawals} you made yourself` : "Before fees, paid automatically"}</span></div>
       <div><span className="db-sum-icon"><Wallet size={16}/></span><small>Available balance</small><b>{formatToken(balance)} <em>USDT</em></b><span>{lockedPool > 0n ? `${formatToken(lockedPool)} USDT pool income remains locked` : "Ready to withdraw"}</span></div>
@@ -1378,19 +1384,4 @@ function SingleLegTree({ address, directs, currentLevel, line, lineLoading, line
     <div className="sl-bonus"><Users size={16}/><p><b>Bonus for your sponsors.</b> Each time someone you invited (or someone they invited) unlocks a level, you also receive an upline bonus — from {usdt(levels[0].upline)} USDT at level 1 up to {usdt(levels[9].upline)} USDT at level 10. You need at least 2 direct referrals to receive it.</p></div>
     <p className="tree-disclaimer">Single-Leg rewards within your rank cap and backed by the pool reserve are included in Available balance automatically. Any locked amount is shown separately on the Earnings tab.</p>
   </div>;
-}
-
-function Mechanics() { return <motion.div {...fade}>
-    <section className="vf-ov mech"><h1>The rules, as the contract runs them</h1>
-      <div className="v-proofs">{[
-        ["A single $20 ticket", "Every member pays the same USDT ticket, once, settled on BNB Smart Chain."],
-        ["Allocation to the dollar", "$10 Working, $6 Single-Leg, $3 Non-Working, and $1 Weekly Superstar. Enforced on every ticket."],
-        ["Sponsorship, written once", "A wallet registers once, against an existing sponsor. The record never changes."],
-        ["Disclosed upgrade authority", "The UUPS proxy owner can install compatible implementations. Production governance must use a reviewed multisig and timelock."],
-        ["A documented reward engine", "Matrix income, uplines, levels, ranks, re-entry, weekly rewards and claims run under the published requirements."],
-        ["Verification for anyone", "Events, balances, recipients and accounting totals stay queryable by anyone, at any time."],
-      ].map(([t, b]) => <article key={t}><h3>{t}</h3><p>{b}</p></article>)}</div>
-      <p className="mech-note"><b>This is a testnet deployment.</b> Participation guarantees no returns. Balances use test USDT with no value. Never send real funds to these contracts.</p>
-    </section>
-  </motion.div>;
 }
