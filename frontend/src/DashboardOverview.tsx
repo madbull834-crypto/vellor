@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, Check, Copy, MessageCircle, Send, Share2 } from "lucide-react";
 import { formatToken, tokenUnit } from "./utils/format";
 
@@ -39,13 +39,14 @@ export function Invite({ link, copied, onCopy, onShare, shareText, directsLeft, 
 }
 
 /** One goal: what it is, how far along, and what is left. */
-export function Goal({ label, title, progress, unit, note, action, children }: { label: string; title: string; progress?: Progress; unit?: string; note: string; action: { label: string; onClick: () => void }; children?: ReactNode }) {
+export function Goal({ label, title, progress, unit, note, action, children }: { label: ReactNode; title: ReactNode; progress?: Progress; unit?: string; note: string; action: { label: string; onClick: () => void }; children?: ReactNode }) {
+  const titleId = useId();
   const { value, target = 1 } = progress ?? {};
   const percent = progress ? Math.min(100, (value ?? 0) / Math.max(1, target) * 100) : 100;
   return <section className="dh-goal">
-    <header><div><span>{label}</span><h2>{title}</h2></div><button className="dh-more" onClick={action.onClick}>{action.label}<ArrowRight size={16} strokeWidth={1.5}/></button></header>
+    <header><div><span>{label}</span><h2 id={titleId}>{title}</h2></div><button className="dh-more" onClick={action.onClick}>{action.label}<ArrowRight size={16} strokeWidth={1.5}/></button></header>
     {progress && <p className="dh-count"><b>{value === undefined ? "—" : whole(Math.min(value, target))}</b> of {whole(target)} {unit}</p>}
-    <div className="dh-track" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}><i style={{ width: `${percent}%` }}/></div>
+    <div className="dh-track" role="progressbar" aria-labelledby={titleId} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}><i style={{ width: `${percent}%` }}/></div>
     <p className="dh-note">{note}</p>
     {children}
   </section>;

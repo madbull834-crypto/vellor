@@ -9,7 +9,7 @@ const { client, useQuery } = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-query", () => ({ useQuery }));
 vi.mock("wagmi", () => ({ usePublicClient: () => client }));
-vi.mock("./config", () => ({ chainId: 97, protocolAddress: "0x0000000000000000000000000000000000000010" }));
+vi.mock("./config", () => ({ logsRpcUrl: "", protocolStartBlock: 1, chainId: 97, protocolAddress: "0x0000000000000000000000000000000000000010" }));
 
 const member = (id: number) => `0x${id.toString(16).padStart(40, "0")}` as Address;
 const owners = [member(1), member(2), member(3), member(4), member(2), member(6)];

@@ -48,5 +48,11 @@ export const wagmiConfig = walletConnectProjectId
       transports,
     });
 
-/** Base URL of the history API (backend indexer). Empty means same origin, served at /api. */
-export const apiBaseUrl = (import.meta.env.VITE_API_URL?.trim() ?? "").replace(/\/$/, "");
+/**
+ * RPC used for the payment history. It must allow eth_getLogs, which BNB Chain's own public
+ * testnet endpoints refuse, so this is separate from VITE_RPC_URL.
+ */
+export const logsRpcUrl: string = import.meta.env.VITE_LOGS_RPC_URL?.trim() || (isLocalRpc ? rpcUrl : "https://bsc-testnet.publicnode.com");
+/** Block the proxy was deployed in: payment history is read from here on. */
+const suppliedStartBlock = import.meta.env.VITE_PROTOCOL_START_BLOCK?.trim();
+export const protocolStartBlock = suppliedStartBlock && /^\d+$/.test(suppliedStartBlock) ? Number(suppliedStartBlock) : undefined;

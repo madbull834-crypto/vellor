@@ -4,7 +4,7 @@ Vellfire runs on BSC testnet (chain 97) only. It uses valueless test tokens and 
 
 ## Testnet addresses
 
-- Vellfire proxy: not deployed yet
+- Vellfire proxy: `0xc2dD90d2fED2Ad94F4D595395d02CCa6E2571838` (from block 148212738)
 - Payment token: `MockUSDT` `0x59ab714Eb2ff96869504302e38d5E8459009e84C` (6 decimals)
 
 ## 1. Release checks
@@ -24,64 +24,44 @@ npm test
 npm run deploy:testnet -w contracts
 ```
 
-The script refuses any chain other than 97. It prints the proxy, implementation and deployment block; copy these into the frontend and indexer settings.
+The script refuses any chain other than 97. It prints the proxy, implementation and deployment block; copy the proxy and block into the frontend settings.
 
-## 3. Production application configuration
+## 3. Production configuration
 
-Create the server-only runtime file:
+The site is static files. Balances, teams and income totals come from the contract's storage, and payment history comes from its events. There is no database, API or private key on the server.
 
 ```bash
 cp .env.production.example .env.production
-```
-
-Set the testnet proxy and its deployment block in both frontend and indexer fields. `DATABASE_URL` must use hostname `postgres` for the provided Compose stack. Use independent authenticated RPC endpoints for the frontend and indexer when possible.
-
-Validate before building:
-
-```bash
+npm ci
 npm run production:check
 ```
 
-The check rejects chain IDs other than 97, mismatched proxy addresses, token decimals other than 6, insecure RPC URLs, missing deployment block and default database credentials.
+- `VITE_PROTOCOL_ADDRESS` and `VITE_PROTOCOL_START_BLOCK` are the proxy and the block it was deployed in.
+- `VITE_LOGS_RPC_URL` must allow `eth_getLogs` from browsers, with ranges of at least 45,000 blocks and history back to the deployment block. BNB Chain's own public testnet endpoints refuse these requests.
+- Every `VITE_` value is public and built into the site. Rebuild after changing one, and never put a private RPC key or wallet key in them.
 
-## 4. Start the production stack
+## 4. Start the site
 
 Install Docker Engine with the Compose plugin, then run:
 
 ```bash
-docker compose --env-file .env.production -f deploy/docker-compose.production.yml config
 npm run production:up
 docker compose --env-file .env.production -f deploy/docker-compose.production.yml ps
 ```
 
-The stack provides:
+Nginx serves the site on `127.0.0.1:8080`. Terminate HTTPS in front of it.
 
-- private PostgreSQL storage (not published to the host);
-- a one-shot Prisma migration gate;
-- one API process with `/health` and database-aware `/ready` endpoints;
-- one continuously supervised indexer protected by a PostgreSQL advisory lock; and
-- an Nginx static frontend on `127.0.0.1:8080`.
+Without Docker, run `npm run build -w frontend` and serve `frontend/dist` from any static host. See `deploy/nginx.conf`.
 
-Terminate HTTPS in front of port 8080. Do not expose PostgreSQL or the API container directly to the internet.
+## 5. Payment history and monitoring
 
-## 5. Initial indexing and monitoring
+A browser's first visit reads all events from the deployment block and keeps them locally; later visits read only new blocks. BSC testnet adds roughly 190,000 blocks a day, about five requests per day of history, so the first visit gets slower as the contract ages. Redeploying or using an RPC with larger ranges shortens it; the optional indexer in `backend/` is the long-term alternative.
 
-The indexer begins at `INDEXER_START_BLOCK` and stores finalized events only. Initial synchronization can take time. Before launch, confirm:
+Monitor `/healthz` and both RPC endpoints. If the events RPC fails, balances and totals keep working and only the payment lists show an error.
 
-- `/ready` returns the expected chain ID and a non-null checkpoint;
-- the checkpoint remains within the configured confirmation lag of BSC head;
-- member totals and claim totals reconcile with direct on-chain reads;
-- only one indexer holds the database lock; and
-- RPC throttling/retry logs remain within operational limits.
+## 6. Recovery
 
-Alert on API readiness failures, indexer checkpoint lag, repeated RPC errors, container restarts, PostgreSQL disk usage and backup failures.
-
-## 6. Backups and recovery
-
-- Take encrypted daily PostgreSQL backups and regularly test restoration.
-- Retain deployment output, verified source, initializer values and upgrade transaction records outside the server.
-- The database is a read model and can be rebuilt from the deployment block. Never alter on-chain truth to match a database.
-- For an API/indexer incident, stop the indexer, restore or recreate the database, apply migrations, then replay from the deployment block.
+Nothing on the server needs a backup: rebuild the site from the repository. Keep deployment output, verified source, initializer values and upgrade transaction records outside the server.
 
 ## 7. Upgrades
 
@@ -95,7 +75,6 @@ npm run verify-upgrade:testnet -w contracts
 
 ## 8. Rollback and incident boundaries
 
-- Frontend/API/indexer: roll back to a previous reviewed image if database compatibility permits.
-- Database: restore a tested backup or replay from chain.
+- Frontend: roll back to a previous reviewed image.
 - Smart contract: a UUPS upgrade is not an ordinary rollback. A corrective implementation must pass storage validation and be signed by the proxy owner.
 - Pause functionality does not exist. The incident plan must account for the inability to pause registrations or claims.

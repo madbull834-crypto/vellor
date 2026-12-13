@@ -22,7 +22,7 @@ const proofs = [
 const faqs = [
   ["What does it cost to join?", "One fixed registration of 20 USDT on BNB Smart Chain."],
   ["Who holds the funds?", "The smart contract holds and accounts for pool reserves. Payments follow the published contract logic, while implementation upgrades are controlled by the disclosed proxy owner."],
-  ["How are earnings paid?", `Rewards are credited on-chain under ${incomeStreams.length} income reason codes. Each reward is paid straight to your wallet as it is earned (80% after the 15% royalty and 5% development share). Pool income is paid once it is reserve-backed and within your cap; star-club royalty is held until you withdraw it.`],
+  ["How are earnings paid?", `Rewards are credited on-chain under ${incomeStreams.length} income reason codes. Each reward is paid straight to your wallet as it is earned (80% after the 15% royalty and 5% development share). Pool income is paid once it is reserve-backed and within your cap; rank club royalty is held until you withdraw it.`],
   ["Does this guarantee returns?", "No. Smart-contract participation carries financial, token, implementation, governance and network risk. Verify the deployment and independent reviews before participating."],
 ] as const;
 

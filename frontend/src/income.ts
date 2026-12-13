@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import type { Address } from "viem";
-import { apiBaseUrl } from "./config";
+import { useProtocolEvents, type ProtocolEvent } from "./events";
+import { buildClubFunds, buildLedger, buildPoolSources, buildRecent } from "./history";
 
 export type IncomeHistory = {
-  indexedThrough: string | null;
   totals: Record<string, { amount: string; count: number }>;
   lifetimeCredited: string;
   claims: { count: number; gross: string; net: string; royalty: string; development: string };
@@ -33,13 +33,13 @@ export const incomeStreams = [
   { reason: "WEEKLY_SUPERSTAR", name: "Weekly Superstar", note: "The accumulated $1 registration fund for the weekly winner" },
   {
     reason: "FIVE_STAR_ROYALTY",
-    name: "5 Star Club royalty",
-    note: "5 Star members' weighted share of their club's 3% of every withdrawal",
+    name: "Phoenix Club royalty",
+    note: "Phoenix (5 star) members' weighted share of their club's 3% of every withdrawal",
   },
   {
     reason: "STAR_CLUB_ROYALTY",
-    name: "Star Club royalty",
-    note: "Your equal share of your 1–4 Star club's 3% of every withdrawal",
+    name: "Rank club royalty",
+    note: "Your equal share of your Spark, Flame, Blaze or Inferno club's 3% of every withdrawal",
   },
 ] as const;
 
@@ -62,24 +62,16 @@ export type LedgerEntry = {
 export type LedgerPage = { page: number; pageSize: number; total: number; entries: LedgerEntry[] };
 export type LedgerFilter = { kind: "all" | "credit" | "withdrawal"; reason?: string; page: number };
 
-/** Every income credit and withdrawal (from the contract's events, via the indexer), paged. */
-export function useLedger(address: Address | undefined, filter: LedgerFilter, pageSize = 25) {
-  return useQuery({
-    queryKey: ["ledger", address?.toLowerCase(), filter.kind, filter.reason ?? "", filter.page, pageSize],
-    enabled: Boolean(address),
-    refetchInterval: 30_000,
-    retry: 1,
-    placeholderData: previous => previous,
-    queryFn: async (): Promise<LedgerPage> => {
-      const params = new URLSearchParams({ page: String(filter.page), pageSize: String(pageSize) });
-      if (filter.reason) params.set("reason", filter.reason);
-      else if (filter.kind !== "all") params.set("kind", filter.kind);
-      const response = await fetch(`${apiBaseUrl}/api/participants/${address}/ledger?${params}`);
-      if (!response.ok) throw new Error(`Ledger service returned ${response.status}`);
-      return await response.json() as LedgerPage;
-    },
-  });
+/** Runs `build` over the contract's events. `isError` means the events could not be read and none are loaded. */
+function useEventView<T>(enabled: boolean, build: (events: ProtocolEvent[]) => T, deps: unknown[]) {
+  const { data: events, isLoading, isError, refetch } = useProtocolEvents(enabled);
+  const data = useMemo(() => enabled && events ? build(events) : undefined, [enabled, events, ...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { data, isLoading, isError: isError && !events, refetch };
 }
+
+/** Every income credit and withdrawal of an account, from the contract's events, paged. */
+export const useLedger = (address: Address | undefined, filter: LedgerFilter, pageSize = 25) =>
+  useEventView(Boolean(address), events => buildLedger(events, address!, filter, pageSize), [address, filter.kind, filter.reason, filter.page, pageSize]);
 
 export type PoolSource = {
   own: boolean;
@@ -93,78 +85,13 @@ export type PoolSource = {
   txHash: string;
 };
 /** Pool levels behind an account's pool income: its own levels and its share of its team's levels. */
-export function usePoolSources(address: Address | undefined, pool: number | undefined) {
-  return useQuery({
-    queryKey: ["pool-sources", address?.toLowerCase(), pool],
-    enabled: Boolean(address && pool),
-    refetchInterval: 30_000,
-    retry: 1,
-    queryFn: async (): Promise<PoolSource[]> => {
-      const response = await fetch(`${apiBaseUrl}/api/participants/${address}/pool-sources?pool=${pool}`);
-      if (!response.ok) throw new Error(`Pool sources service returned ${response.status}`);
-      return (await response.json() as { items: PoolSource[] }).items;
-    },
-  });
-}
+export const usePoolSources = (address: Address | undefined, pool: number | undefined) =>
+  useEventView(Boolean(address && pool), events => buildPoolSources(events, address!, pool!), [address, pool]);
 
-export type ClubFund = { rank: number; funded: string; received: string; distributions: number; toVault: string };
-/** Weekly royalty each star club received, plus historical pre-carry-forward vault totals. */
-export function useClubFunds() {
-  return useQuery({
-    queryKey: ["club-funds"],
-    refetchInterval: 30_000,
-    retry: 1,
-    queryFn: async (): Promise<ClubFund[]> => {
-      const response = await fetch(`${apiBaseUrl}/api/clubs`);
-      if (!response.ok) throw new Error(`Club service returned ${response.status}`);
-      return (await response.json() as { clubs: ClubFund[] }).clubs;
-    },
-  });
-}
+export type ClubFund = { rank: number; funded: string };
+/** Lifetime royalty sent to each star club. */
+export const useClubFunds = () => useEventView(true, buildClubFunds, []);
 
-/** Lifetime income history from the indexer. `isError` means the history service is unreachable. */
-export function useIncomeHistory(address?: Address) {
-  return useQuery({
-    queryKey: ["income", address?.toLowerCase()],
-    enabled: Boolean(address),
-    refetchInterval: 30_000,
-    retry: 1,
-    queryFn: async (): Promise<IncomeHistory> => {
-      const response = await fetch(`${apiBaseUrl}/api/participants/${address}/income`);
-      if (!response.ok) throw new Error(`History service returned ${response.status}`);
-      const body = await response.json() as IncomeHistory;
-      if (!body || typeof body.totals !== "object") throw new Error("Unexpected history response");
-      return body;
-    },
-  });
-}
-
-/** Direct members indexed from ParticipantRegistered events. */
-export function useDirectReferrals(address?: Address) {
-  return useQuery({
-    queryKey: ["direct-referrals", address?.toLowerCase()],
-    enabled: Boolean(address),
-    refetchInterval: 30_000,
-    retry: 1,
-    queryFn: async (): Promise<DirectReferral[]> => {
-      const response = await fetch(`${apiBaseUrl}/api/participants/${address}/referrals`);
-      if (!response.ok) throw new Error(`Referral service returned ${response.status}`);
-      return await response.json() as DirectReferral[];
-    },
-  });
-}
-
-/** Complete sponsor downline, limited to the same ten levels counted by the contract. */
-export function useSingleLegTeam(address?: Address) {
-  return useQuery({
-    queryKey: ["single-leg-team", address?.toLowerCase()],
-    enabled: Boolean(address),
-    refetchInterval: 30_000,
-    retry: 1,
-    queryFn: async (): Promise<SingleLegTeamMember[]> => {
-      const response = await fetch(`${apiBaseUrl}/api/participants/${address}/team`);
-      if (!response.ok) throw new Error(`Team service returned ${response.status}`);
-      return await response.json() as SingleLegTeamMember[];
-    },
-  });
-}
+/** The account's latest credits with their transactions. */
+export const useRecentIncome = (address?: Address) =>
+  useEventView(Boolean(address), events => buildRecent(events, address!), [address]);

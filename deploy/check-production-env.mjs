@@ -13,26 +13,19 @@ const required = (name) => {
 const address = (name) => {
   const value = required(name);
   if (value && !isAddress(value)) errors.push(`${name} is not a valid EVM address`);
-  return value.toLowerCase();
 };
 
 if (required("NODE_ENV") !== "production") errors.push("NODE_ENV must be production");
 if (required("VITE_CHAIN_ID") !== "97") errors.push("VITE_CHAIN_ID must be 97");
-if (required("INDEXER_CHAIN_ID") !== "97") errors.push("INDEXER_CHAIN_ID must be 97");
 if (required("VITE_TOKEN_DECIMALS") !== "6") errors.push("VITE_TOKEN_DECIMALS must be 6 for BSC testnet MockUSDT");
-const frontendProxy = address("VITE_PROTOCOL_ADDRESS");
-const indexerProxy = address("INDEXER_PROTOCOL_ADDRESS");
-if (frontendProxy && indexerProxy && frontendProxy !== indexerProxy) errors.push("Frontend and indexer proxy addresses do not match");
+address("VITE_PROTOCOL_ADDRESS");
 address("VITE_GENESIS_SPONSOR");
-for (const name of ["VITE_RPC_URL", "INDEXER_RPC_URL"]) {
+for (const name of ["VITE_RPC_URL", "VITE_LOGS_RPC_URL"]) {
   const value = required(name);
   if (value && !/^https:\/\//i.test(value)) errors.push(`${name} must use HTTPS`);
 }
-if (!/^\d+$/.test(required("INDEXER_START_BLOCK"))) errors.push("INDEXER_START_BLOCK must be a block number");
-const databaseUrl = required("DATABASE_URL");
-if (/localhost|127\.0\.0\.1/i.test(databaseUrl)) errors.push("DATABASE_URL must not use localhost inside production containers");
-if (/vellfire:vellfire@/i.test(databaseUrl) || /REPLACE_WITH/i.test(databaseUrl)) errors.push("Replace the default database password");
-if (/REPLACE_WITH/i.test(required("POSTGRES_PASSWORD"))) errors.push("Replace POSTGRES_PASSWORD");
+if (!/^\d+$/.test(required("VITE_PROTOCOL_START_BLOCK"))) errors.push("VITE_PROTOCOL_START_BLOCK must be a block number");
+if (process.env.DEPLOYER_PRIVATE_KEY) errors.push("Remove DEPLOYER_PRIVATE_KEY: the website never needs it");
 
 if (errors.length) {
   console.error(`Production configuration is not ready (${envFile}):\n- ${errors.join("\n- ")}`);

@@ -9,7 +9,8 @@ Upgradeable BNB Smart Chain implementation derived from the supplied Community F
 - Sponsor graph, breadth-first binary matrix, direct/upline rewards, automatic levels and re-entry, ranks, weekly competition, and claims.
 - Withdrawal settlement at 80% user / 15% weekly star-club royalty (3% accumulated for each of the 1–5 Star clubs) / 5% development.
 - Premium React wallet UI with BSC validation, exact approval, registration, on-chain dashboard reads, referral links, and explorer receipts.
-- Read-only Fastify/Prisma event indexer with finality lag, idempotent logs, checkpoints, replay, and reorg rewind.
+- Payment history read in the browser from the contract's events. The site needs no database or API.
+- Optional read-only Fastify/Prisma event indexer in `backend/`, not used by the site, with finality lag, idempotent logs, checkpoints, replay, and reorg rewind.
 - Contract, frontend utility, and indexer-boundary tests.
 
 This project targets BSC testnet (chain 97) only. It must not be used with real funds without independent audit and legal review.
@@ -18,7 +19,7 @@ This project targets BSC testnet (chain 97) only. It must not be used with real 
 
 - Node.js 20+
 - npm 10+
-- PostgreSQL 15+ (or Docker)
+- PostgreSQL 15+ only if you run the optional indexer
 
 ## Local setup
 
@@ -29,28 +30,19 @@ npm test
 npm run build
 ```
 
-For the database:
-
-```bash
-docker compose up -d postgres
-npm run db:migrate -w backend
-npm run indexer -w backend
-npm run dev -w backend
-```
-
-For the web app:
+Start the web app:
 
 ```bash
 npm run dev -w frontend
 ```
 
-Set `VITE_PROTOCOL_ADDRESS` and `VITE_RPC_URL`. `VITE_WALLETCONNECT_PROJECT_ID` is optional: when omitted, the frontend enables EIP-6963 multi-provider discovery plus a generic EIP-1193 injected connector. This supports SafePal, MetaMask, Trust Wallet, Rabby, Binance Wallet, and other compatible EVM wallets when installed or opened through their mobile DApp browser. Set a real Reown project ID only if connections from ordinary mobile Safari/Chrome are required. The frontend reads the USDT token address directly from the deployed protocol contract, avoiding a second address that could drift out of sync. Without a valid protocol address, the UI deliberately shows a setup state instead of mock production metrics.
+Set `VITE_PROTOCOL_ADDRESS`, `VITE_PROTOCOL_START_BLOCK` (the block the proxy was deployed in) and `VITE_RPC_URL`. `VITE_LOGS_RPC_URL` must be an RPC that allows `eth_getLogs`; BNB Chain's own public testnet endpoints do not. `VITE_WALLETCONNECT_PROJECT_ID` is optional: when omitted, the frontend enables EIP-6963 multi-provider discovery plus a generic EIP-1193 injected connector. This supports SafePal, MetaMask, Trust Wallet, Rabby, Binance Wallet, and other compatible EVM wallets when installed or opened through their mobile DApp browser. Set a real Reown project ID only if connections from ordinary mobile Safari/Chrome are required. The frontend reads the USDT token address directly from the deployed protocol contract, avoiding a second address that could drift out of sync. Without a valid protocol address, the UI deliberately shows a setup state instead of mock production metrics.
 
 Testnet USDT is the included `MockUSDT`. Its `mint` function is public, so any wallet can mint valueless test tokens through the testnet explorer.
 
 ### Run everything locally
 
-`npm run dev:local` starts a private blockchain, deploys Vellfire with sample members, and runs PostgreSQL, the API, the indexer and the site at http://localhost:5173. It needs the PostgreSQL command line tools. Nothing is sent to BSC testnet, and all data resets on each start.
+`npm run dev:local` starts a private blockchain, deploys Vellfire with sample members, and runs the site at http://localhost:5173. Nothing is sent to BSC testnet, and all data resets on each start.
 
 ## Contract deployment
 
@@ -67,7 +59,7 @@ The command mints 1,000,000 test USDT to the deployer and prints the `USDT_ADDRE
 3. Configure `.env`; never commit the key.
 4. Run `npm run deploy:testnet -w contracts`.
 5. Independently verify the proxy, implementation, initializer arguments, and upgrade owner, then verify source on BscScan.
-6. Copy the proxy address into frontend and indexer environment variables, rebuild, and begin indexing from the deployment block.
+6. Copy the proxy address and deployment block into the frontend environment variables and rebuild.
 
 Future implementations are deployed with `PROTOCOL_PROXY_ADDRESS=<proxy> npm run upgrade:testnet -w contracts`. The command preserves the proxy address and state, validates storage compatibility, and requires the current proxy owner to sign the upgrade.
 
@@ -77,7 +69,7 @@ The deployment script does not deploy placeholder pool vaults. Externally owned 
 
 ## BSC Testnet deployment
 
-Vellfire has its own proxy. After redeploying with `npm run deploy:testnet -w contracts`, copy the printed values into `PROTOCOL_PROXY_ADDRESS`, `VITE_PROTOCOL_ADDRESS`, `INDEXER_PROTOCOL_ADDRESS` and `INDEXER_START_BLOCK`, and record them here.
+Vellfire has its own proxy. After redeploying with `npm run deploy:testnet -w contracts`, copy the printed values into `PROTOCOL_PROXY_ADDRESS`, `VITE_PROTOCOL_ADDRESS` and `VITE_PROTOCOL_START_BLOCK`, and record them here.
 
 | | Address |
 |---|---|
@@ -93,10 +85,10 @@ The contract uses an ERC-1967 UUPS proxy. Only the owner can authorize a compati
 ## Production operations
 
 - Validate runtime configuration with `npm run production:check`.
-- `deploy/docker-compose.production.yml` runs PostgreSQL, migrations, one indexer, the API, and the static frontend.
+- `deploy/docker-compose.production.yml` runs the static frontend. There is no database to operate.
 - Terminate TLS at a managed load balancer or host Nginx and proxy it to `127.0.0.1:8080`.
-- Back up PostgreSQL and monitor `/ready`, the indexed checkpoint, RPC health and disk usage.
-- Roll back frontend/backend with a previous image. Contract upgrades require a separately audited implementation and multisig transaction.
+- Monitor `/healthz` and the health of both RPC endpoints.
+- Roll back the frontend with a previous image. Contract upgrades require a separately audited implementation and multisig transaction.
 
 ## Source document caveat
 

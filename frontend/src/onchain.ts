@@ -145,7 +145,7 @@ const LEDGER_REASONS = incomeStreams.map(stream => stream.reason);
 /**
  * Lifetime income per stream, lifetime earned and withdrawals from the contract's ledger.
  * `earlier` is income credited before the ledger existed (lifetime minus the per-stream sum).
- * Recent activity (with transaction links) still comes from the indexer's event history.
+ * Recent activity (with transaction links) comes from the contract's events.
  */
 export function useOnchainIncome(address: Address | undefined, rules: ProtocolRules, recent: IncomeHistory["recent"] = []) {
   const contracts = address && protocolAddress ? [
@@ -180,7 +180,6 @@ export function useOnchainIncome(address: Address | undefined, rules: ProtocolRu
     const royalty = withdrawn * rules.royaltyBps / 10_000n;
     const development = withdrawn * rules.developmentBps / 10_000n;
     data = {
-      indexedThrough: null,
       totals,
       lifetimeCredited: lifetime.toString(),
       claims: { count: withdrawals, gross: withdrawn.toString(), net: (withdrawn - royalty - development).toString(), royalty: royalty.toString(), development: development.toString() },

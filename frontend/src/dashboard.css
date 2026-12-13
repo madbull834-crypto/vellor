@@ -245,3 +245,13 @@
   .dash .ledger-table td{padding-inline:0!important}.dash .sl-team-list{grid-template-columns:1fr}
 }
 @media(max-width:720px){.dash .sl-team-head{align-items:flex-start!important;flex-direction:column;gap:8px}}
+
+/* Rank names: the stars keep the order readable and never wrap away from each other. */
+.rank-stars{display:inline-block;margin-left:.35em;color:#8a6a14;font-family:var(--font);font-size:.62em;letter-spacing:.06em;vertical-align:.14em;white-space:nowrap}
+:is(.db-meta,.ti-rank,.db-tag,.club-badge,td,.dh-goals) .rank-stars{font-size:.78em}
+.club-tier.current .rank-stars,.dh-vault .rank-stars{color:#e0b64a}
+.dash .dh-goals h2 .rank-name{display:inline;color:inherit;font:inherit;letter-spacing:inherit}
+.dash .dh-goals h2 .rank-stars{display:inline-block;color:#8a6a14;font-family:var(--font);font-size:.62em;line-height:1}
+.dash .dh-goals header div>span .rank-name{color:inherit;font:inherit}
+/* Five columns: the stars take their own line, so every club's figures stay level. */
+.dash .club-tier .rank-stars{display:block;margin:4px 0 0;font-size:14px;line-height:20px;vertical-align:0}

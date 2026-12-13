@@ -11,10 +11,10 @@ Participant ── claim ──────────────────�
                                              ├── 15% → star clubs, 3% each for 1–5 Star (empty club → next open week)
                                              └──  5% → development fund
                                                 │
-Contract events ── read-only indexer ──> PostgreSQL ──> analytics API ──> Web app
+Contract storage and events ── public RPC ──> Web app (no server in between)
 ```
 
-The contract is the authority for registration and token movement. The backend is a disposable projection. Pool vault implementations are intentionally not supplied until their payout state machines are clarified.
+The contract is the authority for registration and token movement. The web app reads balances from its storage and payment history from its events. The indexer, database and API in `backend/` are optional and the site does not use them. Pool vault implementations are intentionally not supplied until their payout state machines are clarified.
 
 ## Trust model
 
