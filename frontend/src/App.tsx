@@ -526,7 +526,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
   const ring = 2 * Math.PI * 44;
   const streamRows = [
     ...incomeStreams.map(stream => ({ ...stream, amount: historyAmount(stream.reason) ?? 0n, count: history.data?.totals[stream.reason]?.count ?? 0 })),
-    ...(history.data && history.data.earlier > 0n ? [{ reason: "EARLIER", name: "Earlier income", note: "Credited before the contract kept per-source totals", amount: history.data.earlier, count: 0 }] : []),
+    ...(history.data && history.data.earlier > 0n ? [{ reason: "EARLIER", name: "Earlier income", amount: history.data.earlier, count: undefined }] : []),
   ];
   const earnedStreams = streamRows.filter(row => row.amount > 0n).sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
   const idleStreams = streamRows.filter(row => row.amount === 0n);
@@ -616,8 +616,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
           {actionError && <p className="dh-royalty-error" role="alert">{actionError}</p>}
         </Vault>
 
-        <Invite link={link} copied={copied === "link"} onCopy={() => copyText(link, "link")} onShare={share} shareText={shareText} directsLeft={Math.max(0, rules.activationDirects - directCount)}
-          explanation={`Your 1st direct pays you ${formatToken(rules.workingAllocation * rules.directShareBps / 10_000n)} USDT. Your ${rules.upgradeDirect === 2 ? "2nd" : `#${rules.upgradeDirect}`} funds your Working Level 2. Every later direct pays you again. Upline income starts at ${rules.activationDirects} directs.`}/>
+        <Invite link={link} copied={copied === "link"} onCopy={() => copyText(link, "link")} onShare={share} shareText={shareText} directsLeft={Math.max(0, rules.activationDirects - directCount)}/>
 
         <section className="dh-matrix-systems" aria-labelledby="matrix-systems-title">
           <header>
@@ -626,12 +625,12 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
           </header>
           <div className="dh-matrix-grid">
             {([
-              { key: "working", name: "Working Matrix", level: working ?? 0, max: 15, note: "Open levels keep taking paid entries, with no limit" },
-              { key: "nonworking", name: "Non-Working Matrix", level: nonWorkingShown, max: 15, note: "One global queue, filled first come, first served" },
-              { key: "single", name: "Single-Leg", level: singleLegLevel, max: 10, note: "Grows with everyone who joins after you" },
-            ] as const).map(({ key, name, level, max, note }) => <button key={key} className={`dh-matrix-card ${key}`} onClick={() => { setNetworkView(key); setTab("network"); }}>
+              { key: "working", name: "Working Matrix", level: working ?? 0, max: 15 },
+              { key: "nonworking", name: "Non-Working Matrix", level: nonWorkingShown, max: 15 },
+              { key: "single", name: "Single-Leg", level: singleLegLevel, max: 10 },
+            ] as const).map(({ key, name, level, max }) => <button key={key} className={`dh-matrix-card ${key}`} onClick={() => { setNetworkView(key); setTab("network"); }}>
               <Wheel tones={Array.from({ length: max }, (_, i) => i < level ? key : undefined)}><b>{level}</b><span>of {max} levels</span></Wheel>
-              <span className="dh-matrix-copy"><b>{name}</b><em>{note}</em></span>
+              <b className="dh-matrix-copy">{name}</b>
             </button>)}
           </div>
         </section>
@@ -687,17 +686,16 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
           <div className="db-section-head"><div><h3>Income by source</h3></div>{history.data && <span className="db-tag">{earnedStreams.length} of {incomeStreams.length} sources active</span>}</div>
           {history.isError && <p className="db-warn">Couldn't read your income totals from the contract right now. Your balance above is still accurate.</p>}
           {history.isLoading && <div className="src-skeleton"><i/><i/><i/></div>}
-          {earnedStreams.length > 0 && <ul className="src-list">{earnedStreams.map(({ reason, name, note, amount, count }) => { const Icon = streamIcon(reason); const pct = sourceTotal ? Number(amount * 1000n / sourceTotal) / 10 : 0; const open = openStream === reason; return <li key={reason} className={`src-item${open ? " open" : ""}${reason === "EARLIER" ? " static" : ""}`} onClick={() => reason !== "EARLIER" && setOpenStream(open ? undefined : reason)}>
+          {earnedStreams.length > 0 && <ul className="src-list">{earnedStreams.map(({ reason, name, amount, count }) => { const Icon = streamIcon(reason); const pct = sourceTotal ? Number(amount * 1000n / sourceTotal) / 10 : 0; const expandable = count !== undefined; const open = openStream === reason; return <li key={reason} className={`src-item${open ? " open" : ""}${expandable ? "" : " static"}`} onClick={() => expandable && setOpenStream(open ? undefined : reason)}>
             <span className="src-icon"><Icon size={16}/></span>
             <div className="src-main">
               <div className="src-top"><b>{name}</b><strong>{formatToken(amount)} <em>USDT</em></strong></div>
               <div className="src-bar"><i style={{ width: `${Math.max(pct, 2)}%` }}/></div>
-              <div className="src-meta"><span>{note}</span><span>{count} {count === 1 ? "payment" : "payments"} · {pct.toFixed(pct < 10 ? 1 : 0)}%{reason !== "EARLIER" && <ChevronRight size={12} className="src-chevron"/>}</span></div>
+              <div className="src-meta">{`${expandable ? `${count} ${count === 1 ? "payment" : "payments"} · ` : ""}${pct.toFixed(pct < 10 ? 1 : 0)}%`}{expandable && <ChevronRight size={12} className="src-chevron"/>}</div>
               {open && <StreamEntries address={address} reason={reason}/>}
             </div>
           </li>; })}</ul>}
-          {history.data && idleStreams.length > 0 && <div className="src-idle"><small>Not earned yet</small><div>{idleStreams.map(({ reason, name }) => { const Icon = streamIcon(reason); return <span key={reason} title={incomeStreams.find(x => x.reason === reason)?.note}><Icon size={13}/> {name}</span>; })}</div></div>}
-          {!isActive && <p className="db-foot-note">Upline income starts at {rules.activationDirects} direct referrals.</p>}
+          {history.data && idleStreams.length > 0 && <div className="src-idle"><small>Not earned yet</small><div>{idleStreams.map(({ reason, name }) => { const Icon = streamIcon(reason); return <span key={reason}><Icon size={13}/> {name}</span>; })}</div></div>}
         </div>
 
         <div className="db-two">
@@ -895,7 +893,7 @@ function StreamEntries({ address, reason }: { address: Address; reason: string }
 
 function WorkingDistributionPanel({ directs, heldForUpgrade, rules }: { directs: number; heldForUpgrade?: bigint; rules: ProtocolRules }) {
   const need = rules.activationDirects;
-  const upgradeDirect = rules.upgradeDirect;
+  const upgradeLabel = rules.upgradeDirect === 2 ? "2nd" : `#${rules.upgradeDirect}`;
   const active = directs >= need;
   const alloc = rules.workingAllocation;
   const share = (bps: bigint) => alloc * bps / 10_000n;
@@ -905,18 +903,18 @@ function WorkingDistributionPanel({ directs, heldForUpgrade, rules }: { directs:
   const directIncome = share(rules.directShareBps);
   const allocLabel = formatToken(alloc);
   const rows = [
-    ["Sponsor", pct(rules.directShareBps), usdt(directIncome), `Every direct except your ${upgradeDirect === 2 ? "2nd" : `#${upgradeDirect}`}`],
+    ["Sponsor", pct(rules.directShareBps), usdt(directIncome), `Every direct except your ${upgradeLabel}`],
     ["Sponsor's U1", pct(u1), usdt(share(u1)), "1 level above the sponsor"],
     ["Sponsor's U2", pct(u2), usdt(share(u2)), "2 levels above the sponsor"],
     ["Sponsor's U3", pct(u3), usdt(share(u3)), "3 levels above the sponsor"],
     [`Sponsor's U4–U${deepCount + 3}`, `${pct(deep)} each`, `${usdt(share(deep))} each`, `4 to ${deepCount + 3} levels above the sponsor`],
   ] as const;
   return <div className="progression-view">
-    <div className="view-heading"><div><h4>Direct and nine-level distribution</h4></div></div>
+    <div className="view-heading"><h4>Direct and nine-level distribution</h4></div>
     <div className="db-summary">
       <div className="primary"><span className="db-sum-icon"><Users size={16}/></span><small>Directs for upline income</small><b>{Math.min(directs, need)} / {need}</b><span>{active ? "Upline income is active" : `${need - directs} more direct ${need - directs === 1 ? "referral" : "referrals"} required`}</span></div>
-      <div><span className="db-sum-icon"><Coins size={16}/></span><small>Direct income</small><b>{formatToken(directIncome)} <em>USDT</em></b><span>From every direct except your {upgradeDirect === 2 ? "2nd" : `#${upgradeDirect}`}</span></div>
-      <div><span className="db-sum-icon"><Lock size={16}/></span><small>{upgradeDirect === 2 ? "2nd" : `#${upgradeDirect}`} direct · auto-upgrade</small><b>{formatToken(heldForUpgrade)} <em>USDT</em></b><span>Funds your Level 2</span></div>
+      <div><span className="db-sum-icon"><Coins size={16}/></span><small>Direct income</small><b>{formatToken(directIncome)} <em>USDT</em></b></div>
+      <div><span className="db-sum-icon"><Lock size={16}/></span><small>{upgradeLabel} direct · auto-upgrade</small><b>{formatToken(heldForUpgrade)} <em>USDT</em></b></div>
     </div>
     <div className="pool-economics">
       <div className="pool-economics-head"><div><h4>How each {allocLabel} USDT is divided</h4></div><div className="pool-selected-summary"><span>Upline eligibility</span><b>{need} direct referrals</b></div></div>
@@ -986,7 +984,8 @@ function PoolMatrixPanel({ kind, address, directCount = 0n, currentLevel = 0, ma
   });
   const quote = quotes[selectedLevel - 1];
   const required = thresholdFor(selectedLevel);
-  const withdrawalDirects = kind === "nonworking" ? Math.max(0, selectedLevel - 2) : 0;
+  const withdrawalDirectsFor = (level: number) => kind === "nonworking" ? Math.max(0, level - 2) : 0;
+  const withdrawalDirects = withdrawalDirectsFor(selectedLevel);
   const fundingUpgrade = Boolean(fundingPositions && selectedLevel < maxLevel);
   const reached = currentLevel >= selectedLevel;
   const filledCount = workingLevelOne ? directCount : totalWorking.data ?? BigInt(reached ? required : thresholdFill.data ?? 0);
@@ -1004,7 +1003,6 @@ function PoolMatrixPanel({ kind, address, directCount = 0n, currentLevel = 0, ma
     ...target, functionName: "getDirectReferrals", args: address ? [address, offset, POSITION_PAGE_SIZE] : undefined,
     query: { enabled: canRead && workingLevelOne, refetchInterval: 15_000 },
   });
-  const unlimited = workingLevelOne || totalWorking.data !== undefined;
   const upgradedInto = Math.min(maxLevel, currentLevel + 1);
   const levelState = (level: number) => currentLevel >= level ? (kind === "working" ? "current" : "reached")
     : level === upgradedInto ? "unlocked"
@@ -1057,23 +1055,15 @@ function PoolMatrixPanel({ kind, address, directCount = 0n, currentLevel = 0, ma
         ? <p className="pool-wallet-note">Connect your wallet to view this {name.toLowerCase()} team.</p>
         : (workingLevelOne ? holders.isError : thresholdFill.isError && totalWorking.data === undefined) && <p className="pool-wallet-note">Couldn't read your matrix from the contract right now.</p>}
       <div className="pool-level-copy">
-        <b>{workingLevelOne ? `${filledCount} direct ${filledCount === 1n ? "member" : "members"} · unlimited positions` : unlimited ? `${filledCount.toLocaleString()} paid ${filledCount === 1n ? "position" : "positions"} · unlimited` : `${filledInLevel} of ${required} positions filled`}</b>
-        <span>{workingLevelOne ? "Your 2nd direct unlocks Level 2 · Level 1 keeps accepting directs" : reached ? kind === "working" ? `${selectedLevel < maxLevel ? "Next level unlocked" : "In progress"} · still accepting paid entries` : "Complete · level paid and upgraded" : selectedLevel === upgradedInto ? fundingUpgrade ? `${required} entries fund your next level` : `Unlocked · ${required} positions to complete` : `Locked · complete Level ${selectedLevel - 1} first`}</span>
+        <b>{workingLevelOne ? `${filledCount} direct ${filledCount === 1n ? "member" : "members"} · unlimited positions` : totalWorking.data !== undefined ? `${filledCount.toLocaleString()} paid ${filledCount === 1n ? "position" : "positions"} · unlimited` : `${filledInLevel} of ${required} positions filled`}</b>
+        {!workingLevelOne && <span>{reached ? kind === "working" ? `${selectedLevel < maxLevel ? "Next level unlocked" : "In progress"} · still accepting paid entries` : "Complete · level paid and upgraded" : selectedLevel === upgradedInto ? fundingUpgrade ? `${required} entries fund your next level` : `Unlocked · ${required} positions to complete` : `Locked · complete Level ${selectedLevel - 1} first`}</span>}
       </div>
       <div className="pool-focus-progress"><i style={{ width: `${filledInLevel / required * 100}%` }}/></div>
       {fundedBeforeUpgrade && address && matrixAddress && <div>
         <button className="db-btn" disabled={syncUpgrade.isPending || syncReceipt.isLoading || syncConfirmed} onClick={() => syncUpgrade.writeContract({ ...target, address: matrixAddress, functionName: "syncWorkingUpgrade", args: [address] })}>{syncConfirmed ? "Upgrade recorded" : `Unlock funded Level ${selectedLevel + 1}`}</button>
         {(syncUpgrade.isError || syncReceipt.isError || syncReceipt.data?.status === "reverted") && <p className="pool-wallet-note">The unlock transaction failed. Try again.</p>}
       </div>}
-      <p>{workingLevelOne
-        ? <>Your 1st direct pays you. Your 2nd funds your Level 2. Every later direct pays you again.</>
-        : kind === "nonworking"
-          ? <>Positions fill from one global queue, first come, first served. When all {required} fill, you earn the level income and {selectedLevel === maxLevel ? "finish the matrix" : "move up a level"}. {withdrawalDirects === 0 ? "No directs are needed to withdraw it." : `It is held until you have ${withdrawalDirects} direct${withdrawalDirects === 1 ? "" : "s"}; you have ${directCount.toString()}.`}</>
-          : selectedLevel === maxLevel
-            ? <>Every paid position pays you 80%. Level {selectedLevel} completes at {required} paid positions.{unlimited && " New entries keep paying after completion."}</>
-            : fundingUpgrade
-              ? <>The first two paid entries fund Level {selectedLevel + 1}. Every later entry pays you 80%.</>
-              : <>Positions 1 and 2 fund Level {selectedLevel + 1}, which opens at {required} paid positions. Every position from the 3rd pays you 80%.{unlimited && " New entries keep paying after the upgrade."}</>}</p>
+      {withdrawalDirects > 0 && <p>Withdrawing this level's income needs {withdrawalDirects} direct{withdrawalDirects === 1 ? "" : "s"}. You have {directCount.toString()}.</p>}
     </div>
 
     <div className="pool-economics">
@@ -1095,12 +1085,11 @@ function PoolMatrixPanel({ kind, address, directCount = 0n, currentLevel = 0, ma
             <td data-label="Auto upgrade" className="num">{dollars(row?.[3])}</td>
             <td data-label={fundingPositions ? "Income per paying entry" : "Income"} className="num income">{dollars(tableIncome(distribution))}</td>
             <td data-label={fundingPositions ? "Upline per paying entry" : "Upline"} className="num">{dollars(tableUpline(distribution))}</td>
-            {kind === "nonworking" && <td data-label="Withdraw directs" className="num">{Math.max(0, level - 2)}</td>}
+            {kind === "nonworking" && <td data-label="Withdraw directs" className="num">{withdrawalDirectsFor(level)}</td>}
             <td data-label="Status"><span className="pool-status">{kind === "working" && level === 1 ? "Unlimited" : stateLabel[rowState]}</span></td>
           </tr>;
         })}
       </tbody></table></div>
-      <p className="tree-disclaimer">{fundingPositions ? "Each paying entry gives 80% to the member and up to 20% to eligible uplines." : kind === "nonworking" ? "Income is earned when the level completes." : "Income is 80% of what is left after funding the upgrade."}</p>
     </div>
   </div>;
 }
@@ -1130,7 +1119,7 @@ function ReentryView({ address, line, directs, singleLeg, entries, reentries }: 
   const teamProgress = Math.min(100, (teamValue ?? 0) / needTeam * 100);
 
   return <div className="progression-view reentry-view">
-    <div className="view-heading"><div><h4>One-time {usdt(amount)} USDT re-entry</h4></div><p>At Single-Leg Level 3, {usdt(amount)} USDT of your {usdt(levels[2].income)} USDT reward buys a second position at the end of the global line, and you keep {usdt(singleLegNetReward(levels[2]))} USDT. The new position counts only directs you add after it opens.</p></div>
+    <div className="view-heading"><h4>One-time {usdt(amount)} USDT re-entry</h4></div>
     <div className="db-summary">
       <div className="primary"><span className="db-sum-icon"><Zap size={16}/></span><small>Your re-entries</small><b>{reentries === undefined && !mine ? "—" : mine}</b><span>{mine > 0 ? "Re-entry created at Single-Leg Level 3" : `Unlocks at Single-Leg Level 3 · you are at Level ${singleLeg ?? 0}`}</span></div>
       <div><span className="db-sum-icon"><Layers size={16}/></span><small>Your re-entry position</small><b>{line?.reentry ? `#${line.reentry}` : "—"}</b><span>{line?.reentry ? `Level ${line.reentryLevel} / 10 · ${line.reentryTeam.toLocaleString()} joined after it · ${freshDirects} new directs` : `${entries?.toString() ?? "1"} entry so far`}</span></div>
@@ -1166,8 +1155,8 @@ function ReentryView({ address, line, directs, singleLeg, entries, reentries }: 
 
 /** Published 30 USDT Single-Leg table; the 20 USDT ticket pays 2/3 of it. Used until the contract's `singleLegQuote` reads arrive. */
 const SINGLE_LEG_TABLE = [
-  [10, 1, 6, 0, 1], [40, 2, 15, 0, 2], [35, 3, 35, 9, 3], [60, 5, 50, 0, 5], [250, 8, 150, 0, 10],
-  [600, 11, 500, 0, 30], [1_000, 14, 1_500, 0, 100], [1_500, 17, 3_500, 0, 400], [2_500, 21, 10_000, 0, 1_000], [3_700, 25, 15_000, 0, 2_500],
+  [10, 1, 6, 0], [40, 2, 15, 0], [35, 3, 35, 9], [60, 5, 50, 0], [250, 8, 150, 0],
+  [600, 11, 500, 0], [1_000, 14, 1_500, 0], [1_500, 17, 3_500, 0], [2_500, 21, 10_000, 0], [3_700, 25, 15_000, 0],
 ] as const;
 const ticketAmount = (published: number) => BigInt(published) * tokenUnit * 2n / 3n;
 const usdt = (value: bigint) => formatToken(value);
@@ -1179,7 +1168,6 @@ type SingleLegLevel = {
   directs: number;
   income: bigint;
   extra: bigint;
-  upline: bigint;
 };
 
 function singleLegTeamProgress(line: SingleLegLineData | undefined, level: number, target: number, reentry = false) {
@@ -1201,11 +1189,11 @@ function useSingleLegLevels(): SingleLegLevel[] {
     contracts: protocolAddress ? Array.from({ length: 10 }, (_, index) => ({ address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "singleLegQuote" as const, args: [index + 1] as const })) : [],
     query: { enabled: configured, refetchInterval: 60_000, retry: 2 },
   });
-  return SINGLE_LEG_TABLE.map(([members, directNeed, income, extra, upline], index) => {
+  return SINGLE_LEG_TABLE.map(([members, directNeed, income, extra], index) => {
     const quote = quotes.data?.[index]?.result as SingleLegQuote | undefined;
     return quote
-      ? { level: index + 1, members: Number(quote[0]), directs: Number(quote[1]), income: quote[2], extra: quote[3], upline: quote[4] }
-      : { level: index + 1, members, directs: directNeed, income: ticketAmount(income), extra: ticketAmount(extra), upline: ticketAmount(upline) };
+      ? { level: index + 1, members: Number(quote[0]), directs: Number(quote[1]), income: quote[2], extra: quote[3] }
+      : { level: index + 1, members, directs: directNeed, income: ticketAmount(income), extra: ticketAmount(extra) };
   });
 }
 
@@ -1262,12 +1250,6 @@ function SingleLegTree({ address, directs, currentLevel, line, lineLoading, line
   const remaining = levels.slice(done).reduce((sum, level) => sum + singleLegNetReward(level), 0n);
 
   return <div className="progression-view sl">
-    <div className="sl-explain">
-      <div><span>1</span><b>The global line grows</b><p>Level 1 needs {levels[0].members} positions after you, Level 2 needs {levels[1].members}. From Level 3, a position counts once it reaches the level before.</p></div>
-      <div><span>2</span><b>Invite people yourself</b><p>Each level also needs its own number of directs.</p></div>
-      <div><span>3</span><b>Earn the level reward</b><p>It joins your team income once both targets are met.</p></div>
-    </div>
-
     <SingleLegNextLevel address={address} directValue={directValue} line={line} next={levels[done]}/>
 
     <div className="sl-summary">
@@ -1306,7 +1288,5 @@ function SingleLegTree({ address, directs, currentLevel, line, lineLoading, line
         </div>;
       })}
     </div>
-
-    <div className="sl-bonus"><Users size={16}/><p><b>Upline bonus.</b> When someone up to two levels below you completes a level, you receive from {usdt(levels[0].upline)} USDT at Level 1 to {usdt(levels[9].upline)} USDT at Level 10. You need 2 directs.</p></div>
   </div>;
 }

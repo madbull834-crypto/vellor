@@ -24,23 +24,15 @@ export type SingleLegTeamMember = DirectReferral & {
 
 /** Labels for every reason code the contract passes to `_credit`. */
 export const incomeStreams = [
-  { reason: "DIRECT_INCOME", name: "Working Matrix direct", note: "8 USDT from each direct referral except your 2nd, which funds your upgrade" },
-  { reason: "TEN_LEVEL_UPLINE", name: "Working Matrix upline", note: "10%, 4%, 2%, then 0.5% for six more levels" },
-  { reason: "WORKING_LEVEL_INCOME", name: "Working Pool level income", note: "80% of each Working level you complete (Level 2+), plus U1–U9 shares when your team completes levels" },
-  { reason: "SINGLE_LEG_INCOME", name: "Single-Leg income", note: "A reward for each of ten levels, less the re-entry at Level 3" },
-  { reason: "NON_WORKING_MATRIX_INCOME", name: "Non-Working Matrix", note: "80% of each Non-Working level you complete, plus U1–U9 shares" },
-  { reason: "REENTRY", name: "Non-Working re-entry", note: "From completed Non-Working Matrix cycles" },
-  { reason: "WEEKLY_SUPERSTAR", name: "Weekly Superstar", note: "The weekly prize fund, 1 USDT from every entry" },
-  {
-    reason: "FIVE_STAR_ROYALTY",
-    name: "Phoenix Club royalty",
-    note: "Phoenix (5 star) members' weighted share of their club's 3% of every withdrawal",
-  },
-  {
-    reason: "STAR_CLUB_ROYALTY",
-    name: "Rank club royalty",
-    note: "Your equal share of your Spark, Flame, Blaze or Inferno club's 3% of every withdrawal",
-  },
+  { reason: "DIRECT_INCOME", name: "Working Matrix direct" },
+  { reason: "TEN_LEVEL_UPLINE", name: "Working Matrix upline" },
+  { reason: "WORKING_LEVEL_INCOME", name: "Working Pool level income" },
+  { reason: "SINGLE_LEG_INCOME", name: "Single-Leg income" },
+  { reason: "NON_WORKING_MATRIX_INCOME", name: "Non-Working Matrix" },
+  { reason: "REENTRY", name: "Non-Working re-entry" },
+  { reason: "WEEKLY_SUPERSTAR", name: "Weekly Superstar" },
+  { reason: "FIVE_STAR_ROYALTY", name: "Phoenix Club royalty" },
+  { reason: "STAR_CLUB_ROYALTY", name: "Rank club royalty" },
 ] as const;
 
 export const incomeName = (reason: string) => incomeStreams.find((s) => s.reason === reason)?.name ?? "Other reward";

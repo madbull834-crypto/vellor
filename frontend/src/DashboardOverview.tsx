@@ -26,10 +26,10 @@ export function Vault({ total, sources, children }: { total?: bigint; sources: I
   </>;
 }
 
-export function Invite({ link, copied, onCopy, onShare, shareText, directsLeft, explanation }: { link: string; copied: boolean; onCopy: () => void; onShare: () => void; shareText: string; directsLeft: number; explanation: string }) {
+export function Invite({ link, copied, onCopy, onShare, shareText, directsLeft }: { link: string; copied: boolean; onCopy: () => void; onShare: () => void; shareText: string; directsLeft: number }) {
   return <section className="dh-invite">
     <div><h2>{directsLeft > 0 ? `Invite ${directsLeft} more ${directsLeft === 1 ? "member" : "members"} to start upline income` : "Invite a member"}</h2>
-      <p>{directsLeft > 0 ? explanation : "Anyone who joins with your link is your direct, permanently."}</p></div>
+      <p>Anyone who joins with your link is your direct, permanently.</p></div>
     <div className="dh-invite-stub">
       <div className="dh-link"><code>{link}</code><button className="pill" onClick={onCopy}>{copied ? <Check size={16} strokeWidth={1.75}/> : <Copy size={16} strokeWidth={1.75}/>}{copied ? "Copied" : "Copy link"}</button></div>
       <div className="dh-share">
