@@ -26,7 +26,10 @@ for (const name of ["VITE_RPC_URL", "VITE_LOGS_RPC_URL"]) {
   if (value && !/^https:\/\//i.test(value)) errors.push(`${name} must use HTTPS`);
 }
 if (!/^\d+$/.test(required("VITE_PROTOCOL_START_BLOCK"))) errors.push("VITE_PROTOCOL_START_BLOCK must be a block number");
-for (const name of ["DATABASE_URL", "INDEXER_RPC_URL", "INDEXER_PROTOCOL_ADDRESS", "INDEXER_START_BLOCK"]) required(name);
+for (const name of ["INDEXER_RPC_URL", "INDEXER_PROTOCOL_ADDRESS", "INDEXER_START_BLOCK"]) required(name);
+// The Docker stack runs PostgreSQL itself and builds DATABASE_URL from these.
+const password = required("POSTGRES_PASSWORD");
+if (password && !/^[A-Za-z0-9]{24,}$/.test(password)) errors.push("POSTGRES_PASSWORD must be at least 24 letters or digits (it is placed in a URL)");
 if (required("INDEXER_CHAIN_ID") !== "56") errors.push("INDEXER_CHAIN_ID must be 56 for BSC mainnet");
 address("INDEXER_PROTOCOL_ADDRESS");
 if (process.env.DEPLOYER_PRIVATE_KEY) errors.push("Remove DEPLOYER_PRIVATE_KEY: the website never needs it");

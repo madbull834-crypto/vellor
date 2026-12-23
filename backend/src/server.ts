@@ -50,7 +50,17 @@ app.get("/api/stats", async () => {
     prisma.allocation.aggregate({ _sum: { workingAmount: true, nonWorkingAmount: true, clubAmount: true } }),
     prisma.blockCheckpoint.findFirst({ orderBy: { blockNumber: "desc" } }),
   ]);
-  return { members, allocation: allocation._sum, indexedThrough: checkpoint?.blockNumber.toString() ?? null };
+  // Sums are null before the first paid registration; report them as "0" like every other amount.
+  const total = (value: unknown) => (value ?? 0).toString();
+  return {
+    members,
+    allocation: {
+      workingAmount: total(allocation._sum.workingAmount),
+      nonWorkingAmount: total(allocation._sum.nonWorkingAmount),
+      clubAmount: total(allocation._sum.clubAmount),
+    },
+    indexedThrough: checkpoint?.blockNumber.toString() ?? null,
+  };
 });
 app.get<{ Params: { address: string } }>("/api/participants/:address", async (request, reply) => {
   const participant = await prisma.participant.findUnique({ where: { address: request.params.address.toLowerCase() } });

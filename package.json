@@ -17,9 +17,12 @@
     "mainnet:verify": "node deploy/mainnet.mjs verify",
     "mainnet:env": "node deploy/mainnet.mjs env",
     "mainnet:site": "node deploy/mainnet.mjs site",
-    "mainnet:db:migrate": "node --env-file=.env.production node_modules/prisma/build/index.js migrate deploy --schema backend/prisma/schema.prisma",
     "production:check": "node deploy/check-production-env.mjs",
-    "production:up": "docker compose --env-file .env.production -f deploy/docker-compose.production.yml up -d --build"
+    "production:up": "docker compose --env-file .env.production -f deploy/docker-compose.production.yml up -d --build",
+    "production:ps": "docker compose --env-file .env.production -f deploy/docker-compose.production.yml ps -a",
+    "production:logs": "docker compose --env-file .env.production -f deploy/docker-compose.production.yml logs -f --tail=100",
+    "production:down": "docker compose --env-file .env.production -f deploy/docker-compose.production.yml down",
+    "production:backup": "mkdir -p backups && docker compose --env-file .env.production -f deploy/docker-compose.production.yml exec -T db sh -c 'pg_dump -U $POSTGRES_USER -d $POSTGRES_DB -Fc' > backups/vellfire-$(date +%Y%m%d-%H%M%S).dump"
   },
   "engines": { "node": ">=20" }
 }

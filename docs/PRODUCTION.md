@@ -18,9 +18,9 @@ Everything is driven by one git-ignored file, `.env.mainnet` (template: `.env.ma
 | 6 | Commit `deployments/bsc-mainnet.json` and `contracts/.openzeppelin/bsc.json` | Future upgrades need the OpenZeppelin manifest. Neither file holds secrets. |
 | 7 | `npm run mainnet:verify` | Verifies the proxy and implementation source on BscScan (needs an Etherscan.io V2 API key in `BSCSCAN_API_KEY`). |
 | 7b | `npm run mainnet:site` | Builds the static website for the deployed contract into `frontend/dist-mainnet` (chain 56, 18 decimals). It reads the contract and its events directly, so it needs no API or database. Upload the folder to any static host that serves `index.html` for unknown paths. |
-| 8 | `npm run mainnet:env` | Writes `.env.production` for hosting from `.env.mainnet` and the deployment record, without the private key or BscScan key. The previous file is kept as `.env.production.bak`. |
-| 9 | `npm run mainnet:db:migrate` | Applies the database migrations to the mainnet `DATABASE_URL` in `.env.production`. |
-| 10 | `npm run production:check` then `npm run production:up` | Validates the hosting file and starts the web, API and indexer containers. |
+| 8 | `npm run mainnet:env` | Writes `.env.production` for hosting from `.env.mainnet` and the deployment record, without the private key or BscScan key. Creates a random database password the first time and keeps it on later runs. The previous file is kept as `.env.production.bak`. |
+| 9 | `npm run production:check` | Validates `.env.production`. |
+| 10 | `npm run production:up` | Builds and starts the Docker stack: PostgreSQL, the Prisma migration job, the API, the indexer and the website. |
 
 After step 5, open the proxy on BscScan and confirm the owner is the Safe. Then remove `DEPLOYER_PRIVATE_KEY` from `.env.mainnet` or keep the file offline; the deployer has no role after deployment.
 
@@ -79,14 +79,22 @@ npm run production:check
 
 ## 4. Start the site
 
-Install Docker Engine with the Compose plugin, then run:
+Install Docker Engine with the Compose plugin on the server, copy the repository and `.env.production` there (never `.env.mainnet`), then run:
 
 ```bash
-npm run production:up
-docker compose --env-file .env.production -f deploy/docker-compose.production.yml ps
+npm run production:up      # build and start everything
+npm run production:ps      # status: migrate should show "Exited (0)", the rest "Up"
+npm run production:logs    # follow all logs (Ctrl+C to stop following)
+npm run production:down    # stop the stack; the database volume is kept
 ```
 
-Nginx serves the site on `127.0.0.1:8080`. Terminate HTTPS in front of it.
+The stack starts in this order: `db` (PostgreSQL 16, data in the `vellfire-db` volume, not reachable from outside the stack) → `migrate` (applies `backend/prisma/migrations`, then exits) → `api` and `indexer` → `web`. Every start re-runs `migrate`, which skips migrations already applied.
+
+Nginx serves the site and proxies `/api` on `127.0.0.1:8080`. Terminate HTTPS in front of it.
+
+**Database password.** `POSTGRES_PASSWORD` in `.env.production` is fixed when the volume is first created. Keep it; changing it later locks the API and indexer out of the existing data.
+
+**Backups.** `npm run production:backup` writes a compressed dump to `backups/`. Copy those off the server. The indexed data can also be rebuilt from the chain: stop the stack, remove the `vellfire-db` volume and start again (slow).
 
 Without Docker, run `npm run build -w frontend` and serve `frontend/dist` from any static host. See `deploy/nginx.conf`.
 

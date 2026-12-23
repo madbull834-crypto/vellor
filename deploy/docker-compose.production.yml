@@ -1,4 +1,81 @@
+# Vellfire production stack: web (nginx) -> api -> PostgreSQL, plus the indexer and a one-off
+# migration job. Start with `npm run production:up` (reads .env.production, see `npm run mainnet:env`).
+#
+# Start order: db (healthy) -> migrate (completes) -> api + indexer -> web.
+# The database is reachable only inside this stack; its data lives in the `vellfire-db` volume.
+
+x-database-url: &database-url postgresql://${POSTGRES_USER:-vellfire}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:-vellfire}
+
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vellfire}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-vellfire}
+    volumes:
+      - vellfire-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Applies backend/prisma/migrations, then exits. Safe to run on every start: applied
+  # migrations are skipped.
+  migrate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+      target: migrate
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    environment:
+      DATABASE_URL: *database-url
+      INDEXER_RPC_URL: ${INDEXER_RPC_URL}
+      INDEXER_CHAIN_ID: ${INDEXER_CHAIN_ID}
+      INDEXER_PROTOCOL_ADDRESS: ${INDEXER_PROTOCOL_ADDRESS}
+      INDEXER_START_BLOCK: ${INDEXER_START_BLOCK}
+      HOST: 0.0.0.0
+      PORT: 4000
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  indexer:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    command: ["node", "backend/dist/indexer.js", "--watch"]
+    environment:
+      DATABASE_URL: *database-url
+      INDEXER_RPC_URL: ${INDEXER_RPC_URL}
+      INDEXER_CHAIN_ID: ${INDEXER_CHAIN_ID}
+      INDEXER_PROTOCOL_ADDRESS: ${INDEXER_PROTOCOL_ADDRESS}
+      INDEXER_START_BLOCK: ${INDEXER_START_BLOCK}
+      INDEXER_CONFIRMATIONS: ${INDEXER_CONFIRMATIONS:-12}
+      INDEXER_BATCH_SIZE: ${INDEXER_BATCH_SIZE:-1500}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   web:
     build:
       context: ..
@@ -22,36 +99,5 @@ services:
       api:
         condition: service_healthy
 
-  api:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile.backend
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      INDEXER_RPC_URL: ${INDEXER_RPC_URL}
-      INDEXER_CHAIN_ID: ${INDEXER_CHAIN_ID}
-      INDEXER_PROTOCOL_ADDRESS: ${INDEXER_PROTOCOL_ADDRESS}
-      INDEXER_START_BLOCK: ${INDEXER_START_BLOCK}
-      HOST: 0.0.0.0
-      PORT: 4000
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/ready"]
-      interval: 10s
-      timeout: 3s
-      retries: 12
-    restart: unless-stopped
-
-  indexer:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile.backend
-    command: ["node", "backend/dist/indexer.js", "--watch"]
-    environment:
-      DATABASE_URL: ${DATABASE_URL}
-      INDEXER_RPC_URL: ${INDEXER_RPC_URL}
-      INDEXER_CHAIN_ID: ${INDEXER_CHAIN_ID}
-      INDEXER_PROTOCOL_ADDRESS: ${INDEXER_PROTOCOL_ADDRESS}
-      INDEXER_START_BLOCK: ${INDEXER_START_BLOCK}
-      INDEXER_CONFIRMATIONS: ${INDEXER_CONFIRMATIONS:-12}
-      INDEXER_BATCH_SIZE: ${INDEXER_BATCH_SIZE:-1500}
-    restart: unless-stopped
+volumes:
+  vellfire-db:
