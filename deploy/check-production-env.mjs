@@ -16,8 +16,9 @@ const address = (name) => {
 };
 
 if (required("NODE_ENV") !== "production") errors.push("NODE_ENV must be production");
-if (required("VITE_CHAIN_ID") !== "97") errors.push("VITE_CHAIN_ID must be 97");
-if (required("VITE_TOKEN_DECIMALS") !== "6") errors.push("VITE_TOKEN_DECIMALS must be 6 for BSC testnet MockUSDT");
+if (required("VITE_CHAIN_ID") !== "56") errors.push("VITE_CHAIN_ID must be 56 for the mainnet release");
+// BSC mainnet USDT (BSC-USD) has 18 decimals; testnet MockUSDT has 6.
+if (required("VITE_TOKEN_DECIMALS") !== "18") errors.push("VITE_TOKEN_DECIMALS must be 18 for BSC mainnet USDT");
 address("VITE_PROTOCOL_ADDRESS");
 address("VITE_GENESIS_SPONSOR");
 for (const name of ["VITE_RPC_URL", "VITE_LOGS_RPC_URL"]) {
@@ -25,6 +26,9 @@ for (const name of ["VITE_RPC_URL", "VITE_LOGS_RPC_URL"]) {
   if (value && !/^https:\/\//i.test(value)) errors.push(`${name} must use HTTPS`);
 }
 if (!/^\d+$/.test(required("VITE_PROTOCOL_START_BLOCK"))) errors.push("VITE_PROTOCOL_START_BLOCK must be a block number");
+for (const name of ["DATABASE_URL", "INDEXER_RPC_URL", "INDEXER_PROTOCOL_ADDRESS", "INDEXER_START_BLOCK"]) required(name);
+if (required("INDEXER_CHAIN_ID") !== "56") errors.push("INDEXER_CHAIN_ID must be 56 for BSC mainnet");
+address("INDEXER_PROTOCOL_ADDRESS");
 if (process.env.DEPLOYER_PRIVATE_KEY) errors.push("Remove DEPLOYER_PRIVATE_KEY: the website never needs it");
 
 if (errors.length) {

@@ -4,7 +4,7 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { House, Plus, UserPlus, ArrowRight, ArrowUpRight, Award, Check, ChevronLeft, ChevronRight, Clock, Coins, Copy, Crown, ExternalLink, Layers, LayoutGrid, Lock, LockOpen, Network, Share2, ShieldCheck, TrendingUp, Trophy, UserRoundCheck, Users, Wallet, WalletCards, Zap } from "lucide-react";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { useAccount, useReadContract, useReadContracts, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { chainId as requiredChainId, deploymentError, explorerUrl, protocolAddress, walletConnectEnabled } from "./config";
+import { chainId as requiredChainId, deploymentError, explorerUrl, isMainnet, networkName, protocolAddress, walletConnectEnabled } from "./config";
 import { erc20Abi, protocolAbi } from "./contracts/abi";
 import { useUi } from "./store/ui";
 import { Rank, rankNames } from "./ranks";
@@ -65,7 +65,7 @@ export default function App() {
     <header className="vf-top">
       <button className="v-logo" onClick={() => setView("landing")} aria-label="Vellfire Global home"><img src="/brand/vellfire-mark.svg" alt="" width={34} height={34}/><span className="v-word">Vellfire<small>Global</small></span></button>
       <nav aria-label="Main">{nav.map(([key, label]) => { const Icon = navIcons[key]; return <button key={key} className={`nav-${key}${view === key ? " active" : ""}`} aria-current={view === key ? "page" : undefined} onClick={() => setView(key)}><i><Icon size={18} strokeWidth={2} aria-hidden="true"/></i>{label}</button>; })}</nav>
-      <div className="vf-right"><span className="vf-net" title="Test USDT has no value">BSC testnet</span>
+      <div className="vf-right"><span className="vf-net" title={isMainnet ? "BNB Smart Chain" : "Test USDT has no value"}>{networkName}</span>
       <ConnectButton accountStatus="address" chainStatus="none" showBalance={false} label="Connect wallet"/></div>
     </header>
 
@@ -88,7 +88,7 @@ export default function App() {
       </AnimatePresence>
     </main>
 
-    <SiteFooter note={<>Running on BNB Smart Chain testnet. Registration uses test USDT, which has no value. The protocol promises no returns.</>}/>
+    <SiteFooter note={isMainnet ? <>Running on BNB Smart Chain mainnet. Registration uses real USDT and involves financial risk.</> : <>Running on BNB Smart Chain testnet. Registration uses test USDT, which has no value. The protocol promises no returns.</>}/>
   </div>;
 }
 
@@ -307,7 +307,7 @@ function SponsorRegistration({ address, onSuccess }: { address: Address; onSucce
       <span><small>Permanent sponsor</small><b>{shortAddress(address)}</b></span>
     </div>
     {!funded && ticket !== undefined && <p className="db-warn">Your wallet needs at least {price} USDT to register this member.</p>}
-    {!funded && onRequiredChain && paymentToken && ticket !== undefined && balanceRead.data !== undefined && <TestUsdt key={address} token={paymentToken} address={address} amount={ticket} onDone={() => void balanceRead.refetch()}/>}
+    {!isMainnet && !funded && onRequiredChain && paymentToken && ticket !== undefined && balanceRead.data !== undefined && <TestUsdt key={address} token={paymentToken} address={address} amount={ticket} onDone={() => void balanceRead.refetch()}/>}
     {error && <p className="db-error">{error}</p>}
     {registerReceipt.isSuccess && <p className="sponsor-register-success"><Check size={14}/> Member registered. <a href={`${explorerUrl}/tx/${registerReceipt.data.transactionHash}`} target="_blank" rel="noreferrer">View transaction <ExternalLink size={11}/></a></p>}
     <div className="sponsor-register-actions">
@@ -350,9 +350,6 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
       { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "singleLegEntries", args: [account] },
       { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "singleLegReentries", args: [account] },
       { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "nonWorkingEntryCredit", args: [account] },
-      { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "qualifiedLevelTeamCount", args: [account, 2] },
-      { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "qualifiedLevelTeamCount", args: [account, 3] },
-      { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "qualifiedLevelTeamCount", args: [account, 4] },
       { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "superstarReserve" },
       { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "pendingClubReward", args: [account] },
       { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "clubMemberCount", args: [1] },
@@ -378,11 +375,23 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
     functionName: "weeklyCompetition", args: [previousWeek],
     query: { enabled: Boolean(protocolAddress && address), refetchInterval: 12_000 },
   });
+  const previousSuperstar = useReadContracts({
+    contracts: protocolAddress && address ? [
+      { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "weeklySuperstarQualified", args: [previousWeek, address] },
+      { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "weeklySuperstarClaimed", args: [previousWeek, address] },
+      { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "weeklySuperstarShare", args: [previousWeek] },
+      { address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "weeklySuperstarQualifierCount", args: [currentWeek] },
+    ] : [],
+    query: { enabled: Boolean(protocolAddress && address), refetchInterval: 12_000 },
+  });
+  const superstarClaim = useWriteContract();
+  const superstarClaimReceipt = useWaitForTransactionReceipt({ hash: superstarClaim.data, chainId: requiredChainId });
+  useEffect(() => { if (superstarClaimReceipt.isSuccess) { void previousSuperstar.refetch(); void rewards.refetch(); } }, [superstarClaimReceipt.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
   const closeWeek = useWriteContract();
   const closeWeekReceipt = useWaitForTransactionReceipt({ hash: closeWeek.data, chainId: requiredChainId });
   const weekClosed = closeWeekReceipt.data?.status === "success" && closeWeek.variables?.args?.[0] === previousWeek;
   useEffect(() => { if (claimReceipt.isSuccess || weekClosed) rewards.refetch(); }, [claimReceipt.isSuccess, weekClosed, rewards.refetch]);
-  useEffect(() => { if (weekClosed) previousCompetition.refetch(); }, [weekClosed, previousCompetition.refetch]);
+  useEffect(() => { if (weekClosed) { previousCompetition.refetch(); void previousSuperstar.refetch(); } }, [weekClosed, previousCompetition.refetch]); // eslint-disable-line react-hooks/exhaustive-deps
   const withdrawable = rewards.data?.[0]?.result as bigint | undefined;
   const team = rewards.data?.[1]?.result as bigint | undefined;
   const working = rewards.data?.[2]?.result as number | undefined;
@@ -391,7 +400,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
   const pendingSingleLeg = rewards.data?.[6]?.result as bigint | undefined;
   const pendingWorking = rewards.data?.[7]?.result as bigint | undefined;
   const pendingNonWorking = rewards.data?.[8]?.result as bigint | undefined;
-  const pendingNonWorkingWithdrawable = rewards.data?.[49]?.result as bigint | undefined;
+  const pendingNonWorkingWithdrawable = rewards.data?.[46]?.result as bigint | undefined;
   const queued = (pendingSingleLeg ?? 0n) + (pendingWorking ?? 0n) + (pendingNonWorking ?? 0n);
   const singleLeg = rewards.data?.[9]?.result as number | undefined;
   const creditedIncome = rewards.data?.[10]?.result as bigint | undefined;
@@ -402,7 +411,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
     cap: rewards.data?.[13]?.result as bigint | undefined,
     settled: rewards.data?.[14]?.result as bigint | undefined,
     singleLegReserve: rewards.data?.[15]?.result as bigint | undefined,
-    workingReserve: rewards.data?.[38]?.result as bigint | undefined,
+    workingReserve: rewards.data?.[35]?.result as bigint | undefined,
     nonWorkingReserve: rewards.data?.[16]?.result as bigint | undefined,
   });
   const rules = useProtocolRules();
@@ -416,29 +425,32 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
   const nonWorkingReentries = rewards.data?.[18]?.result as bigint | undefined;
   const weeklyDirects = rewards.data?.[20]?.result as bigint | undefined;
   const weeklyCompetition = rewards.data?.[21]?.result as readonly [Address, bigint, boolean] | undefined;
-  const isWeeklyLeader = Boolean(weeklyCompetition && weeklyCompetition[0] !== zeroAddress && weeklyCompetition[0].toLowerCase() === address?.toLowerCase() && weeklyCompetition[1] >= BigInt(rules.superstarMinDirects));
   const superstarMin = rules.superstarMinDirects;
-  const previousWinner = previousCompetition.data && previousCompetition.data[0] !== zeroAddress && previousCompetition.data[1] >= BigInt(superstarMin)
-    ? previousCompetition.data[0] : undefined;
+  // Everyone with the weekly minimum qualifies and shares the fund equally; there is no single winner.
+  const isWeeklyQualified = weeklyDirects !== undefined && weeklyDirects >= BigInt(superstarMin);
+  const weeklyQualifiers = previousSuperstar.data?.[3]?.result as bigint | undefined;
+  const previousQualified = previousSuperstar.data?.[0]?.result as boolean | undefined;
+  const previousShareClaimed = previousSuperstar.data?.[1]?.result as boolean | undefined;
+  const previousShare = previousSuperstar.data?.[2]?.result as bigint | undefined;
   const previousClosed = previousCompetition.data?.[2];
+  const superstarClaimBusy = superstarClaim.isPending || superstarClaimReceipt.isLoading;
+  const superstarClaimDone = superstarClaimReceipt.data?.status === "success" || previousShareClaimed;
+  const superstarClaimError = txErrorMessage(superstarClaim.error ?? superstarClaimReceipt.error, "Claiming your Superstar share");
   const closeWeekBusy = closeWeek.isPending || closeWeekReceipt.isLoading;
   const closeWeekError = txErrorMessage(closeWeek.error ?? closeWeekReceipt.error, "Closing the weekly club and Superstar funds");
   const singleLegEntries = rewards.data?.[22]?.result as bigint | undefined;
   const singleLegReentries = rewards.data?.[23]?.result as bigint | undefined;
   const nonWorkingEntryCredit = rewards.data?.[24]?.result as bigint | undefined;
-  const qualifiedLevel2 = rewards.data?.[25]?.result as bigint | undefined;
-  const qualifiedLevel3 = rewards.data?.[26]?.result as bigint | undefined;
-  const qualifiedLevel4 = rewards.data?.[27]?.result as bigint | undefined;
-  const superstarReserve = rewards.data?.[28]?.result as bigint | undefined;
-  const pendingClub = rewards.data?.[29]?.result as bigint | undefined;
-  const clubMembers = [30, 31, 32, 33, 34].map(i => rewards.data?.[i]?.result as bigint | undefined);
-  const levelTeam = rewards.data?.[35]?.result as readonly bigint[] | undefined;
+  const superstarReserve = rewards.data?.[25]?.result as bigint | undefined;
+  const pendingClub = rewards.data?.[26]?.result as bigint | undefined;
+  const clubMembers = [27, 28, 29, 30, 31].map(i => rewards.data?.[i]?.result as bigint | undefined);
+  const levelTeam = rewards.data?.[32]?.result as readonly bigint[] | undefined;
   // Non-Working levels count only after entering at Single-Leg Level 1 (ignores levels stored under the old rule).
   // Every member enters Non-Working on joining; it is independent of Single-Leg.
   const nonWorkingShown = nonWorking ?? 0;
-  const heldRoyalty = rewards.data?.[36]?.result as bigint | undefined;
-  const royaltyClaimable = rewards.data?.[37]?.result as boolean | undefined;
-  const weeklyClubFunds = [44, 45, 46, 47, 48].map(i => rewards.data?.[i]?.result as bigint | undefined);
+  const heldRoyalty = rewards.data?.[33]?.result as bigint | undefined;
+  const royaltyClaimable = rewards.data?.[34]?.result as boolean | undefined;
+  const weeklyClubFunds = [41, 42, 43, 44, 45].map(i => rewards.data?.[i]?.result as bigint | undefined);
   const clubFunds = useClubFunds();
   const pendingRoyalty = pendingFiveStar === undefined && pendingClub === undefined ? undefined : (pendingFiveStar ?? 0n) + (pendingClub ?? 0n) + (heldRoyalty ?? 0n);
   useEffect(() => { if (claimReceipt.isSuccess) { void history.refetch(); void recentIncome.refetch(); } }, [claimReceipt.isSuccess]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -483,6 +495,11 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
   const claimBusy = claim.isPending || claimReceipt.isLoading;
   const actionError = txErrorMessage(claim.error, "Withdrawal");
   const doClaim = () => { claim.reset(); claim.writeContract({ address: protocolAddress!, abi: protocolAbi, functionName: "claim", chainId: requiredChainId }); };
+  const claimSuperstarShare = () => {
+    if (!protocolAddress) return;
+    superstarClaim.reset();
+    superstarClaim.writeContract({ address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "claimWeeklySuperstar", args: [previousWeek] });
+  };
   const closeSuperstarWeek = () => {
     if (!protocolAddress) return;
     closeWeek.writeContract({ address: protocolAddress, abi: protocolAbi, chainId: requiredChainId, functionName: "closeWeek", args: [previousWeek] });
@@ -639,8 +656,8 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
           {topRank ? <Goal label="Rank" title={<><Rank rank={5}/>, the highest rank</>} note="Your share grows with every 1,000 members in your team." action={{ label: "Royalty", onClick: () => setTab("royalty") }}/>
             : <Goal label={<>Rank: <Rank rank={currentRank}/></>} title={<>Next, <Rank rank={nextRank}/></>} progress={{ value: rankRequirement.value, target: rankRequirement.target }} unit={rankRequirement.label.toLowerCase()} note={rankRequirement.detail} action={{ label: "Royalty", onClick: () => setTab("royalty") }}/>}
           {singleLegDone ? <Goal label="Single-Leg" title="All 10 levels complete" note={`Your position is #${singleLegLine.data?.primary ?? "—"}, with ${slTeam?.toLocaleString() ?? "—"} members after you.`} action={{ label: "Single-Leg", onClick: () => { setNetworkView("single"); setTab("network"); } }}/>
-            : <Goal label={`Single-Leg: Level ${singleLegLevel}`} title={`Next, Level ${singleLegLevel + 1}`} progress={{ value: singleLegCounted, target: singleLegMembers }} unit={singleLegLevel < 2 ? "members after you" : `positions at Level ${singleLegLevel} or higher`}
-              note={`You are #${singleLegLine.data?.primary ?? "—"} in the global line, with ${slTeam?.toLocaleString() ?? "—"} after you. This level also needs ${singleLegDirects} direct ${singleLegDirects === 1 ? "referral" : "referrals"}${directCount >= singleLegDirects ? ", which you have" : `; you have ${directCount}`}.`}
+            : <Goal label={`Single-Leg: Level ${singleLegLevel}`} title={`Next, Level ${singleLegLevel + 1}`} progress={{ value: singleLegCounted, target: singleLegMembers }} unit="global positions after you"
+              note={`You are #${singleLegLine.data?.primary ?? "—"} in the global line, with ${slTeam?.toLocaleString() ?? "—"} positions after you. This level also needs ${singleLegDirects} direct referrals${directCount >= singleLegDirects ? ", which you have" : `; you have ${directCount}`}.`}
               action={{ label: "Single-Leg", onClick: () => { setNetworkView("single"); setTab("network"); } }}/>}
         </div>
 
@@ -661,11 +678,11 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
           <SponsorRegistration address={address} onSuccess={() => { void rewards.refetch(); void directReferrals.refetch(); }}/>
           <section className="dh-week">
             <h2>Weekly Superstar</h2>
-            <p>Most new directs this week wins the fund, with at least {superstarMin}. In a tie, whoever got there first wins.</p>
+            <p>Bring in {superstarMin} new directs this week to qualify. Everyone who qualifies shares the fund equally.</p>
             <dl>
-              <div><dt>Prize fund</dt><dd>{formatToken(superstarReserve)} USDT</dd></div>
-              <div><dt>Your directs this week</dt><dd>{weeklyDirects?.toString() ?? "—"} of {superstarMin}</dd></div>
-              <div><dt>Leader</dt><dd>{!weeklyCompetition || weeklyCompetition[0] === zeroAddress ? "No leader yet" : `${weeklyCompetition[0].toLowerCase() === address.toLowerCase() ? "You" : shortAddress(weeklyCompetition[0])}, with ${weeklyCompetition[1].toString()}`}</dd></div>
+              <div><dt>Fund</dt><dd>{formatToken(superstarReserve)} USDT</dd></div>
+              <div><dt>Your directs this week</dt><dd>{weeklyDirects?.toString() ?? "—"} of {superstarMin}{isWeeklyQualified ? " · qualified" : ""}</dd></div>
+              <div><dt>Qualified so far</dt><dd>{weeklyQualifiers === undefined ? "—" : weeklyQualifiers.toLocaleString()}</dd></div>
               <div><dt>{weeklyCompetition?.[2] ? "Week closed" : "Week ends"}</dt><dd>{weekEnds}</dd></div>
             </dl>
           </section>
@@ -753,7 +770,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
         {currentRank > 0 && royaltyClaimable === false && <div className="db-alert"><span><Lock size={18}/></span><div><b>Your club income is held until you have {rules.clubClaimDirects[currentRank]} direct referrals</b><p>You have {directCount}. You keep earning in the meantime, {formatToken(pendingRoyalty)} USDT so far.</p></div></div>}
 
         <div className="db-card">
-          <div className="db-section-head"><div><h3>All five club funds</h3></div><span className="db-tag">You: <Rank rank={currentRank}/>{isWeeklyLeader ? " · Superstar" : ""}</span></div>
+          <div className="db-section-head"><div><h3>All five club funds</h3></div><span className="db-tag">You: <Rank rank={currentRank}/>{isWeeklyQualified ? " · Superstar qualified" : ""}</span></div>
           <div className="club-grid">
             {royaltyClubs.filter(club => club.rank !== null).map(club => {
             const rank = club.rank as number;
@@ -769,15 +786,16 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
               <small className="club-entry">{rankRequirementText(rank, rules.ranks[rank])}</small>
             </div>;
           })}</div>
-          <div className={`superstar-compact${isWeeklyLeader ? " leading" : ""}`}>
+          <div className={`superstar-compact${isWeeklyQualified ? " leading" : ""}`}>
             <span className="ss-compact-icon"><Trophy size={19}/></span>
-            <div><small>Weekly Superstar</small><b>{formatToken(superstarReserve)} <em>USDT prize</em></b></div>
-            <div><small>Your score</small><b>{weeklyDirects?.toString() ?? "—"} <em>/ {superstarMin}</em></b></div>
-            <div><small>Leading score</small><b>{weeklyCompetition?.[1]?.toString() ?? "—"}</b></div>
-            {isWeeklyLeader && <span className="ss-compact-badge"><Crown size={11}/> Leading</span>}
+            <div><small>Weekly Superstar</small><b>{formatToken(superstarReserve)} <em>USDT fund</em></b></div>
+            <div><small>Your directs</small><b>{weeklyDirects?.toString() ?? "—"} <em>/ {superstarMin}</em></b></div>
+            <div><small>Qualified</small><b>{weeklyQualifiers?.toLocaleString() ?? "—"}</b></div>
+            {isWeeklyQualified && <span className="ss-compact-badge"><Crown size={11}/> Qualified</span>}
             {!previousClosed && protocolAddress && <button className="db-text-btn" disabled={closeWeekBusy || weekClosed} onClick={closeSuperstarWeek}>{closeWeekBusy ? "Closing" : weekClosed ? "Closed" : "Close last week"}</button>}
-            {previousClosed && previousWinner?.toLowerCase() === address.toLowerCase() && <button className="db-text-btn" disabled={!availableBalance || claimBusy} onClick={doClaim}>Withdraw prize</button>}
+            {previousClosed && previousQualified && <button className="db-text-btn" disabled={superstarClaimBusy || superstarClaimDone} onClick={claimSuperstarShare}>{superstarClaimBusy ? "Claiming" : superstarClaimDone ? "Share claimed" : `Claim ${formatToken(previousShare)} USDT share`}</button>}
             {(closeWeekError || closeWeekReceipt.data?.status === "reverted") && <p className="db-error">{closeWeekError ?? "The week closure transaction failed."}</p>}
+            {(superstarClaimError || superstarClaimReceipt.data?.status === "reverted") && <p className="db-error">{superstarClaimError ?? "The Superstar claim transaction failed."}</p>}
           </div>
         </div>
 
@@ -1155,8 +1173,8 @@ function ReentryView({ address, line, directs, singleLeg, entries, reentries }: 
 
 /** Published 30 USDT Single-Leg table; the 20 USDT ticket pays 2/3 of it. Used until the contract's `singleLegQuote` reads arrive. */
 const SINGLE_LEG_TABLE = [
-  [10, 1, 6, 0], [40, 2, 15, 0], [35, 3, 35, 9], [60, 5, 50, 0], [250, 8, 150, 0],
-  [600, 11, 500, 0], [1_000, 14, 1_500, 0], [1_500, 17, 3_500, 0], [2_500, 21, 10_000, 0], [3_700, 25, 15_000, 0],
+  [30, 2, 6, 0], [90, 4, 15, 0], [180, 6, 35, 9], [360, 8, 50, 0], [720, 10, 150, 0],
+  [1_440, 12, 500, 0], [2_880, 14, 1_500, 0], [5_760, 16, 3_500, 0], [11_520, 18, 10_000, 0], [23_040, 20, 15_000, 0],
 ] as const;
 const ticketAmount = (published: number) => BigInt(published) * tokenUnit * 2n / 3n;
 const usdt = (value: bigint) => formatToken(value);
@@ -1172,15 +1190,8 @@ type SingleLegLevel = {
 
 function singleLegTeamProgress(line: SingleLegLineData | undefined, level: number, target: number, reentry = false) {
   if (!line) return undefined;
-  if (reentry) {
-    if (!line.reentry) return undefined;
-    if (level <= 2) return line.reentryTeam;
-    if (line.reentryMetAt[level]) return target;
-    return line.reentryLevel === level - 1 ? line.reentryQualifiedAfter : undefined;
-  }
-  if (level <= 2) return line.team;
-  if (line.metAt[level]) return target;
-  return line.qualifiedLevel === level - 1 ? line.qualifiedAfter : undefined;
+  if (reentry && !line.reentry) return undefined;
+  return Math.min(reentry ? line.reentryTeam : line.team, target);
 }
 
 function useSingleLegLevels(): SingleLegLevel[] {
@@ -1211,19 +1222,15 @@ function SingleLegNextLevel({ address, directValue, line, next, reentry = false 
 }) {
   if (!next) return <div className="sl-next sl-complete"><Award size={22}/><div><h4>All 10 levels complete</h4></div></div>;
 
-  // Levels 1 and 2 use the global count after your position; Level 3+ counts qualified positions.
-  const usesGlobalCount = next.level <= 2;
   const countedTeam = singleLegTeamProgress(line, next.level, next.members, reentry);
   const positionLabel = reentry ? "your re-entry" : "you";
-  const teamLabel = usesGlobalCount ? `Global positions after ${positionLabel}` : `After ${positionLabel} at Level ${next.level - 1}+`;
+  const teamLabel = `Global positions after ${positionLabel}`;
   const teamLeft = countedTeam !== undefined ? Math.max(0, next.members - countedTeam) : undefined;
   const directsLeft = Math.max(0, next.directs - directValue);
   const allocation = singleLegAllocationNote(next, reentry);
   const reward = singleLegNetReward(next, reentry);
   const todo = [
-    teamLeft !== undefined && teamLeft > 0 && (usesGlobalCount
-      ? `wait for ${teamLeft.toLocaleString()} more ${teamLeft === 1 ? "position" : "positions"} after ${positionLabel}`
-      : `wait for ${teamLeft.toLocaleString()} more ${teamLeft === 1 ? "position" : "positions"} after ${positionLabel} to reach Single-Leg Level ${next.level - 1}`),
+    teamLeft !== undefined && teamLeft > 0 && `wait for ${teamLeft.toLocaleString()} more global ${teamLeft === 1 ? "position" : "positions"} after ${positionLabel}`,
     directsLeft > 0 && `personally invite ${directsLeft} more ${directsLeft === 1 ? "person" : "people"}`,
   ].filter(Boolean) as string[];
   const bar = (have: number, need: number) => <div className="sl-bar"><i style={{ width: `${need ? Math.min(100, have / need * 100) : 100}%` }}/></div>;

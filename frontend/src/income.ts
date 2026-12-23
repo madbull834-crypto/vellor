@@ -1,5 +1,7 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type { Address } from "viem";
+import { apiBaseUrl } from "./config";
 import { useProtocolEvents, type ProtocolEvent } from "./events";
 import { buildClubFunds, buildLedger, buildPoolSources, buildRecent } from "./history";
 
@@ -62,8 +64,21 @@ function useEventView<T>(enabled: boolean, build: (events: ProtocolEvent[]) => T
 }
 
 /** Every income credit and withdrawal of an account, from the contract's events, paged. */
-export const useLedger = (address: Address | undefined, filter: LedgerFilter, pageSize = 25) =>
-  useEventView(Boolean(address), events => buildLedger(events, address!, filter, pageSize), [address, filter.kind, filter.reason, filter.page, pageSize]);
+export function useLedger(address: Address | undefined, filter: LedgerFilter, pageSize = 25) {
+  const indexed = useQuery({
+    queryKey: ["indexed-ledger", address, filter.kind, filter.reason, filter.page, pageSize],
+    enabled: Boolean(apiBaseUrl && address), refetchInterval: 15_000,
+    queryFn: async (): Promise<LedgerPage> => {
+      const params = new URLSearchParams({ kind: filter.kind, page: String(filter.page), pageSize: String(pageSize) });
+      if (filter.reason) params.set("reason", filter.reason);
+      const response = await fetch(`${apiBaseUrl}/participants/${address}/ledger?${params}`);
+      if (!response.ok) throw new Error(`Indexer ledger request failed (${response.status})`);
+      return response.json();
+    },
+  });
+  const events = useEventView(Boolean(address && !apiBaseUrl), rows => buildLedger(rows, address!, filter, pageSize), [address, filter.kind, filter.reason, filter.page, pageSize]);
+  return apiBaseUrl ? indexed : events;
+}
 
 export type PoolSource = {
   own: boolean;
@@ -77,13 +92,44 @@ export type PoolSource = {
   txHash: string;
 };
 /** Pool levels behind an account's pool income: its own levels and its share of its team's levels. */
-export const usePoolSources = (address: Address | undefined, pool: number | undefined) =>
-  useEventView(Boolean(address && pool), events => buildPoolSources(events, address!, pool!), [address, pool]);
+export function usePoolSources(address: Address | undefined, pool: number | undefined) {
+  const indexed = useQuery({
+    queryKey: ["indexed-pool-sources", address, pool], enabled: Boolean(apiBaseUrl && address && pool), refetchInterval: 15_000,
+    queryFn: async (): Promise<PoolSource[]> => {
+      const response = await fetch(`${apiBaseUrl}/participants/${address}/pool-sources?pool=${pool}`);
+      if (!response.ok) throw new Error(`Indexer pool request failed (${response.status})`);
+      return ((await response.json()) as { items: PoolSource[] }).items;
+    },
+  });
+  const events = useEventView(Boolean(address && pool && !apiBaseUrl), rows => buildPoolSources(rows, address!, pool!), [address, pool]);
+  return apiBaseUrl ? indexed : events;
+}
 
 export type ClubFund = { rank: number; funded: string };
 /** Lifetime royalty sent to each star club. */
-export const useClubFunds = () => useEventView(true, buildClubFunds, []);
+export function useClubFunds() {
+  const indexed = useQuery({
+    queryKey: ["indexed-clubs"], enabled: Boolean(apiBaseUrl), refetchInterval: 30_000,
+    queryFn: async (): Promise<ClubFund[]> => {
+      const response = await fetch(`${apiBaseUrl}/clubs`);
+      if (!response.ok) throw new Error(`Indexer clubs request failed (${response.status})`);
+      return ((await response.json()) as { clubs: ClubFund[] }).clubs;
+    },
+  });
+  const events = useEventView(!apiBaseUrl, buildClubFunds, []);
+  return apiBaseUrl ? indexed : events;
+}
 
 /** The account's latest credits with their transactions. */
-export const useRecentIncome = (address?: Address) =>
-  useEventView(Boolean(address), events => buildRecent(events, address!), [address]);
+export function useRecentIncome(address?: Address) {
+  const indexed = useQuery({
+    queryKey: ["indexed-recent-income", address], enabled: Boolean(apiBaseUrl && address), refetchInterval: 15_000,
+    queryFn: async (): Promise<IncomeHistory["recent"]> => {
+      const response = await fetch(`${apiBaseUrl}/participants/${address}/income`);
+      if (!response.ok) throw new Error(`Indexer income request failed (${response.status})`);
+      return ((await response.json()) as IncomeHistory).recent;
+    },
+  });
+  const events = useEventView(Boolean(address && !apiBaseUrl), rows => buildRecent(rows, address!), [address]);
+  return apiBaseUrl ? indexed : events;
+}

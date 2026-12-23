@@ -21,7 +21,6 @@ export const protocolAbi = [
   { type: "function", name: "accClubRewardPerMember", stateMutability: "view", inputs: [{ name: "rank", type: "uint8" }], outputs: [{ type: "uint256" }] },
   { type: "function", name: "accFiveStarRewardPerMember", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   { type: "function", name: "lineCursor", stateMutability: "view", inputs: [{ name: "level", type: "uint8" }], outputs: [{ type: "uint64" }] },
-  { type: "function", name: "singleLegReached", stateMutability: "view", inputs: [{ name: "level", type: "uint8" }], outputs: [{ type: "uint64" }] },
   { type: "function", name: "lineOwnerAt", stateMutability: "view", inputs: [{ name: "position", type: "uint64" }], outputs: [{ type: "address" }] },
   { type: "function", name: "syncSingleLeg", stateMutability: "nonpayable", inputs: [{ name: "account", type: "address" }], outputs: [] },
   { type: "function", name: "getDirectReferrals", stateMutability: "view", inputs: [{ name: "account", type: "address" }, { name: "offset", type: "uint256" }, { name: "limit", type: "uint256" }], outputs: [{ type: "address[]" }] },
@@ -64,13 +63,17 @@ export const protocolAbi = [
   { type: "function", name: "singleLegEntries", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint64" }] },
   { type: "function", name: "singleLegReentries", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint64" }] },
   { type: "function", name: "nonWorkingEntryCredit", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint256" }] },
-  { type: "function", name: "qualifiedLevelTeamCount", stateMutability: "view", inputs: [{ name: "account", type: "address" }, { name: "level", type: "uint8" }], outputs: [{ type: "uint64" }] },
   { type: "function", name: "fiveStarWeight",stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint64" }] },
   { type: "function", name: "weeklyDirects", stateMutability: "view", inputs: [{ name: "week", type: "uint256" }, { name: "account", type: "address" }], outputs: [{ type: "uint64" }] },
   { type: "function", name: "weeklyCompetition", stateMutability: "view", inputs: [{ name: "week", type: "uint256" }], outputs: [{ name: "leader", type: "address" }, { name: "winningDirects", type: "uint64" }, { name: "closed", type: "bool" }] },
   { type: "function", name: "weeklyClubRoyalty", stateMutability: "view", inputs: [{ name: "week", type: "uint256" }, { name: "rank", type: "uint8" }], outputs: [{ type: "uint256" }] },
   { type: "function", name: "weeklyClubLiability", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
   { type: "function", name: "closeWeek", stateMutability: "nonpayable", inputs: [{ name: "week", type: "uint256" }], outputs: [] },
+  { type: "function", name: "claimWeeklySuperstar", stateMutability: "nonpayable", inputs: [{ name: "week", type: "uint256" }], outputs: [] },
+  { type: "function", name: "weeklySuperstarQualifierCount", stateMutability: "view", inputs: [{ name: "week", type: "uint256" }], outputs: [{ type: "uint64" }] },
+  { type: "function", name: "weeklySuperstarQualified", stateMutability: "view", inputs: [{ name: "week", type: "uint256" }, { name: "account", type: "address" }], outputs: [{ type: "bool" }] },
+  { type: "function", name: "weeklySuperstarShare", stateMutability: "view", inputs: [{ name: "week", type: "uint256" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "weeklySuperstarClaimed", stateMutability: "view", inputs: [{ name: "week", type: "uint256" }, { name: "account", type: "address" }], outputs: [{ type: "bool" }] },
 ] as const;
 
 export const erc20Abi = [

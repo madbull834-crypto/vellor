@@ -5,8 +5,9 @@ import { memberCode, tokenUnit } from "./utils/format";
 
 /** Views over the contract's events. Plain functions, so they can be tested without a chain. */
 const UPLINE_PERCENT = ["10%", "4%", "2%", "0.5%", "0.5%", "0.5%", "0.5%", "0.5%", "0.5%"];
-/** Published Single-Leg Upline 1/2 amounts per level for a 30 USDT ticket; the 20 USDT ticket pays 2/3. */
-const SINGLE_LEG_UPLINE = [1, 2, 3, 5, 10, 30, 100, 400, 1_000, 2_500];
+/** Single-Leg Upline 1 and Upline 2 amounts per level, in tenths of USDT (contract `_singleLegUplines`). */
+const SINGLE_LEG_U1_TENTHS = [2, 4, 6, 8, 10, 20, 50, 100, 200, 400];
+const SINGLE_LEG_U2_TENTHS = [1, 2, 4, 6, 8, 10, 40, 50, 150, 150];
 const POOL_NAMES: Record<number, string> = { 1: "Single-Leg", 2: "Working", 3: "Non-Working" };
 
 const ofType = <T extends ProtocolEvent["type"]>(events: ProtocolEvent[], type: T) => events.filter((event): event is EventOf<T> => event.type === type);
@@ -45,7 +46,7 @@ function creditSource(reason: string, account: string, joined: EventOf<"join"> |
     case "NON_WORKING_MATRIX_INCOME": return { note: "Your Non-Working levels and U1–U9 shares from your team" };
     case "STAR_CLUB_ROYALTY": return { note: "Your rank club's share of 3% of every member's withdrawal" };
     case "FIVE_STAR_ROYALTY": return { note: "Your Phoenix Club's weighted share of 3% of every member's withdrawal" };
-    case "WEEKLY_SUPERSTAR": return { note: "Weekly Superstar prize, 1 USDT from every entry" };
+    case "WEEKLY_SUPERSTAR": return { note: "Your equal share of the Weekly Superstar fund, 1 USDT from every entry" };
     default: return { note: "Protocol reward" };
   }
 }
@@ -102,8 +103,10 @@ export function buildPoolSources(events: ProtocolEvent[], address: Address, pool
     let share: bigint;
     let note: string;
     if (pool === 1) {
-      const upline = BigInt(SINGLE_LEG_UPLINE[row.level - 1] ?? 0) * tokenUnit * 2n / 3n;
-      share = own ? amount - 2n * upline : upline;
+      const tenth = tokenUnit / 10n;
+      const u1 = BigInt(SINGLE_LEG_U1_TENTHS[row.level - 1] ?? 0) * tenth;
+      const u2 = BigInt(SINGLE_LEG_U2_TENTHS[row.level - 1] ?? 0) * tenth;
+      share = own ? amount - u1 - u2 : depth === 1 ? u1 : u2;
       note = own ? `You reached Single-Leg Level ${row.level}, your level income` : `${who} reached Single-Leg Level ${row.level}, your Upline ${depth} share`;
     } else {
       share = own ? amount * 8n / 10n : depth === 1 ? amount / 10n : amount / 80n;

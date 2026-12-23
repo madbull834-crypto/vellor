@@ -9,11 +9,11 @@ Upgradeable BNB Smart Chain implementation derived from the supplied Community F
 - Sponsor graph, breadth-first binary matrix, direct/upline rewards, automatic levels and re-entry, ranks, weekly competition, and claims.
 - Withdrawal settlement at 80% user / 15% weekly star-club royalty (3% accumulated for each of the 1–5 Star clubs) / 5% development.
 - Premium React wallet UI with BSC validation, exact approval, registration, on-chain dashboard reads, referral links, and explorer receipts.
-- Payment history read in the browser from the contract's events. The site needs no database or API.
-- Optional read-only Fastify/Prisma event indexer in `backend/`, not used by the site, with finality lag, idempotent logs, checkpoints, replay, and reorg rewind.
+- Fast PostgreSQL-backed team and payment-history reads through the read-only Fastify/Prisma indexer, with browser event reads as a fallback.
+- The indexer uses finality lag, idempotent logs, checkpoints, replay, and reorg rewind.
 - Contract, frontend utility, and indexer-boundary tests.
 
-This project targets BSC testnet (chain 97) only. It must not be used with real funds without independent audit and legal review.
+The project supports BSC testnet (97) and a guarded BSC mainnet (56) release path. It must not be used with real funds without independent audit and legal review.
 
 ## Requirements
 

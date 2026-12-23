@@ -4,13 +4,12 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { ArrowRight, Check, Copy, ExternalLink } from "lucide-react";
 import { isAddress, zeroAddress, type Address } from "viem";
 import { useBalance, useReadContract, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from "wagmi";
-import { chainId as requiredChainId, explorerUrl, genesisSponsor, protocolAddress } from "./config";
+import { chainId as requiredChainId, explorerUrl, genesisSponsor, isMainnet, networkName, protocolAddress } from "./config";
 import { erc20Abi, protocolAbi } from "./contracts/abi";
 import { CoinRow, entryTones, funds } from "./Coins";
 import { TestUsdt, testBnbUrl } from "./TestUsdt";
 import { formatToken, memberCode, shortAddress } from "./utils/format";
 
-const networkName = "BSC testnet";
 const enter = { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0 }, transition: { duration: .4, ease: [.22, 1, .36, 1] } } as const;
 
 type Participant = { id: bigint; sponsor: Address; joinedAt: bigint };
@@ -175,12 +174,12 @@ export function Join({ address, currentChain, token, ticket, participant, refres
       title: "Fund your wallet",
       result: <>{formatToken(balance)} USDT</>,
       body: <>
-        <p>You need test USDT for the entry and a little test BNB for network fees. Both are free and have no value.</p>
+        <p>{isMainnet ? "You need BEP-20 USDT for the entry and a little BNB for network fees." : "You need test USDT for the entry and a little test BNB for network fees. Both are free and have no value."}</p>
         <dl className="jn-funds">
           <div><dt>USDT for your entry</dt><dd>{formatToken(balance)} of {price}</dd><dd className={hasBalance ? "ok" : ""}>{balance === undefined ? "Checking" : hasBalance ? "Ready" : "Needed"}</dd></div>
           <div><dt>BNB for network fees</dt><dd>{gas ? formatToken(gas.value, gas.decimals) : "—"}</dd><dd className={gas && hasGas ? "ok" : ""}>{gas === undefined ? "Checking" : hasGas ? "Ready" : "Needed"}</dd></div>
         </dl>
-        {!hasBalance && address && token && ticket !== undefined && <TestUsdt key={address} className="jn-cta" token={token} address={address} amount={ticket} disabled={!hasGas} onDone={() => void refetchBalance()}/>}
+        {!isMainnet && !hasBalance && address && token && ticket !== undefined && <TestUsdt key={address} className="jn-cta" token={token} address={address} amount={ticket} disabled={!hasGas} onDone={() => void refetchBalance()}/>} 
         {!hasGas && <a className="jn-link" href={testBnbUrl} target="_blank" rel="noreferrer">{hasBalance ? "Get test BNB" : "Get test BNB first"} <ExternalLink size={14} strokeWidth={1.5}/></a>}
         <button className="jn-link" onClick={() => { if (address) void navigator.clipboard.writeText(address).then(() => setCopied(true)); }}>{copied ? <Check size={16} strokeWidth={1.75}/> : <Copy size={16} strokeWidth={1.75}/>}{copied ? "Address copied" : "Copy wallet address"}</button>
       </>,

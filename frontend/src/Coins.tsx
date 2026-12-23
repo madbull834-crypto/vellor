@@ -5,7 +5,7 @@ export const funds = [
   { key: "working", name: "Working Matrix", value: 10, note: "Direct income, nine upline levels and fifteen paid levels" },
   { key: "single", name: "Single-Leg", value: 6, note: "Ten levels on one global line, with one re-entry" },
   { key: "nonworking", name: "Non-Working", value: 3, note: "Fifteen levels on a first come, first served queue" },
-  { key: "superstar", name: "Weekly Superstar", value: 1, note: "One prize for the top recruiter of the week" },
+  { key: "superstar", name: "Weekly Superstar", value: 1, note: "Shared equally by everyone with 5 new directs in the week" },
 ] as const;
 
 /** One tone per coin of the entry, in fund order. */

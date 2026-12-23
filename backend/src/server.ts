@@ -233,8 +233,9 @@ app.get<{ Params: { address: string }; Querystring: { kind?: string; reason?: st
   },
 );
 
-/** Published Single-Leg Upline 1/2 amounts per level for a 30 USDT ticket (the 20 USDT ticket pays 2/3); the member's own share is the rest of the event. */
-const SINGLE_LEG_UPLINE = [1, 2, 3, 5, 10, 30, 100, 400, 1_000, 2_500];
+/** Exact Single-Leg upline shares in tenths of USDT; the member's own share is the rest of the event. */
+const SINGLE_LEG_UPLINE_1_TENTHS = [2, 4, 6, 8, 10, 20, 50, 100, 200, 400];
+const SINGLE_LEG_UPLINE_2_TENTHS = [1, 2, 4, 6, 8, 10, 40, 50, 150, 150];
 const POOL_NAMES: Record<number, string> = { 1: "Single-Leg", 2: "Working", 3: "Non-Working" };
 
 /**
@@ -278,8 +279,9 @@ app.get<{ Params: { address: string }; Querystring: { pool?: string } }>("/api/p
     let note: string;
     const who = member ? `Member #${member.memberId} (${member.depth === 1 ? "your direct" : `${member.depth} levels below you`})` : "A team member";
     if (pool === 1) {
-      const upline = BigInt(SINGLE_LEG_UPLINE[row.level - 1] ?? 0) * unit * 2n / 3n;
-      share = mine ? amount - 2n * upline : upline;
+      const upline1 = BigInt(SINGLE_LEG_UPLINE_1_TENTHS[row.level - 1] ?? 0) * unit / 10n;
+      const upline2 = BigInt(SINGLE_LEG_UPLINE_2_TENTHS[row.level - 1] ?? 0) * unit / 10n;
+      share = mine ? amount - upline1 - upline2 : member?.depth === 1 ? upline1 : upline2;
       note = mine
         ? `You reached Single-Leg Level ${row.level} — your level income`
         : `${who} reached Single-Leg Level ${row.level} — your Upline ${member?.depth} share`;

@@ -41,7 +41,7 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
     uint64 public constant UPGRADE_DIRECT = 2;
     /// @notice Working Levels 2–14 fund the next level with their first two entries.
     uint8 public constant WORKING_UPGRADE_POSITIONS = 2;
-    /// @notice Weekly directs needed to win the Superstar fund.
+    /// @notice Weekly directs needed to share the Superstar fund.
     uint64 public constant SUPERSTAR_MIN_DIRECTS = 5;
     /// @notice Directs added per star club to claim its royalty: 2 Star 4, 3 Star 8, 4 Star 12, 5 Star 16.
     uint64 public constant CLUB_CLAIM_DIRECTS_STEP = 4;
@@ -106,7 +106,7 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
     mapping(address => uint64) public singleLegEntries;
     mapping(address => uint64) public singleLegReentries;
     mapping(address => uint256) public nonWorkingEntryCredit;
-    mapping(address => mapping(uint8 => uint64)) public qualifiedLevelTeamCount;
+    mapping(address => mapping(uint8 => uint64)) internal qualifiedLevelTeamCount; // retired
     mapping(address => uint256) public autoUpgradeCredit;
     mapping(address => uint256) public claimable;
     mapping(address => uint256) internal fiveStarRewardDebt;
@@ -163,7 +163,7 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
     mapping(address => uint64) internal primaryPosition;
     mapping(address => uint64) internal reentryPosition;
     mapping(address => uint8) internal reentryLevel;
-    /// @notice Per Single-Leg level: every position before this one has enough (qualified) members after it.
+    /// @notice Per Single-Leg level: the next global-line position awaiting that level's team threshold.
     mapping(uint8 => uint64) public lineCursor;
 
     // ---- Appended in the Working upgrade-fill upgrade (uses 1 gap slot). ----
@@ -181,10 +181,9 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
     mapping(address => mapping(uint8 => uint8)) public matrixFilled;
 
     // ---- Appended in the qualified Single-Leg upgrade (uses 2 gap slots). ----
-    /// @notice Positions in the line that have reached each Single-Leg level.
-    mapping(uint8 => uint64) public singleLegReached;
-    /// @dev Per level L (>= 2): positions before lineCursor[L] that have reached Level L-1.
-    mapping(uint8 => uint64) internal singleLegBehind;
+    /// @dev Retired: Single-Leg levels now count global-line positions only.
+    mapping(uint8 => uint64) internal singleLegReached; // retired; retained for storage layout
+    mapping(uint8 => uint64) internal singleLegBehind; // retired; retained for storage layout
 
     // ---- Appended in the global Non-Working upgrade (uses 2 gap slots). ----
     /// @notice Global first-come-first-served queue per Non-Working level: members waiting for positions.
@@ -219,9 +218,26 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
     /// @dev Income credited in the current transaction and not yet sent to the wallet; zero between transactions.
     mapping(address => uint256) internal unpaidIncome;
 
+    // ---- Appended in the first-qualified Single-Leg upgrade (uses 2 gap slots). ----
+    /// @dev Retired: both slots belonged to a first-qualified Single-Leg rule that was replaced by the
+    /// global-line rule. They stay only to preserve the storage layout and are never written.
+    mapping(uint8 => mapping(uint64 => uint64)) private singleLegQualifiedPosition;
+    mapping(uint64 => mapping(uint8 => uint64)) internal singleLegQualificationRank;
+
+    // ---- Appended in the shared Weekly Superstar upgrade (uses 5 gap slots). ----
+    /// @notice Number of members who reached five personal directs in a week.
+    mapping(uint256 => uint64) public weeklySuperstarQualifierCount;
+    /// @notice Whether an account reached the weekly five-direct qualification.
+    mapping(uint256 => mapping(address => bool)) public weeklySuperstarQualified;
+    /// @notice Equal gross share claimable by every qualifier after the week closes.
+    mapping(uint256 => uint256) public weeklySuperstarShare;
+    mapping(uint256 => mapping(address => bool)) public weeklySuperstarClaimed;
+    /// @notice Closed-week Superstar shares not claimed yet.
+    uint256 public weeklySuperstarLiability;
+
     // Storage reserved for future implementations. New state must be appended here
     // and the gap reduced by the same number of slots.
-    uint256[12] private __gap;
+    uint256[5] private __gap;
 
     event ParticipantRegistered(address indexed account, address indexed sponsor, uint64 indexed memberId, uint64 joinedAt);
     event MatrixPlaced(address indexed account, address indexed parent, uint64 position);
@@ -367,14 +383,29 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
         WeeklyCompetition storage competition = weeklyCompetition[week];
         if (competition.closed) revert WeekAlreadyClosed(week);
         competition.closed = true;
-        uint256 reward;
-        if (competition.leader != address(0) && competition.winningDirects >= 5) {
-            reward = superstarReserve;
-            superstarReserve = 0;
-            _credit(competition.leader, reward, keccak256("WEEKLY_SUPERSTAR"));
+        uint64 qualifiers = weeklySuperstarQualifierCount[week];
+        uint256 share;
+        uint256 allocated;
+        if (qualifiers != 0) {
+            share = superstarReserve / qualifiers;
+            allocated = share * qualifiers;
+            weeklySuperstarShare[week] = share;
+            weeklySuperstarLiability += allocated;
+            superstarReserve -= allocated;
         }
         _closeClubWeek(week);
-        emit WeekClosed(week, competition.leader, reward);
+        // The legacy winner is intentionally zero: there is no single winner anymore.
+        emit WeekClosed(week, address(0), allocated);
+    }
+
+    /// @notice Claims the caller's equal share after a qualified Superstar week is closed.
+    function claimWeeklySuperstar(uint256 week) external nonReentrant {
+        if (!weeklyCompetition[week].closed || !weeklySuperstarQualified[week][msg.sender]
+            || weeklySuperstarClaimed[week][msg.sender]) revert NothingToClaim();
+        weeklySuperstarClaimed[week][msg.sender] = true;
+        uint256 amount = weeklySuperstarShare[week];
+        weeklySuperstarLiability -= amount;
+        _credit(msg.sender, amount, keccak256("WEEKLY_SUPERSTAR"));
         _flushPayouts();
     }
 
@@ -478,8 +509,7 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
         directs = _singleLegDirects(level);
         income = _singleLegIncome(level);
         if (level == 3) extra = SINGLE_LEG_REENTRY * tokenUnit;
-        u1 = _singleLegUpline(level);
-        u2 = u1;
+        (u1, u2) = _singleLegUplines(level);
     }
     function withdrawable(address account) external view returns (uint256) {
         if (!royaltyClaimable(account)) return claimable[account];
@@ -717,24 +747,16 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
         if (reentry != 0) _processPosition(reentry);
         _sweepLine();
     }
-    /// @dev Checks every position whose team (positions after it) has just reached a level's size.
-    /// @dev Levels 1 and 2 count every global position after yours; Level L (L >= 3) counts positions after
-    /// yours that reached Level L-1. That count never shrinks and is larger for earlier positions, so each level keeps a
-    /// cursor: every position before lineCursor[L] already has enough qualified members after it.
+    /// @dev Every level uses the same global line: a position qualifies after the configured number
+    /// of later global positions have joined, independently of sponsorship or earlier-level queues.
     function _sweepLine() private {
         for (uint8 level = 1; level <= 10; ++level) {
             for (;;) {
                 uint64 position = _cursor(level);
                 if (position > lineLength) break;
-                uint64 qualified;
-                unchecked {
-                    // The cursor and completed positions before it cannot exceed their respective totals.
-                    qualified = level <= 2 ? lineLength - position
-                        : singleLegReached[level - 1] - singleLegBehind[level] - (_levelOf(position) >= level - 1 ? 1 : 0);
-                }
+                uint64 qualified = lineLength - position;
                 if (qualified < _singleLegMembers(level)) break;
                 lineCursor[level] = position + 1;
-                if (level > 2 && _levelOf(position) >= level - 1) singleLegBehind[level]++;
                 _processPosition(position);
             }
         }
@@ -743,11 +765,6 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
         position = lineCursor[level];
         if (position == 0) position = 1;
     }
-    function _levelOf(uint64 position) private view returns (uint8) {
-        address owner = lineOwnerAt(position);
-        return position == _primaryOf(owner) ? singleLegLevel[owner] : reentryLevel[owner];
-    }
-
     /// @dev The original position reinvests 6 USDT of its Level 3 reward in a new position.
     /// Only the remaining reward can be claimed, so the reinvested amount stays in the pool.
     function _processPosition(uint64 position) private {
@@ -762,10 +779,9 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
             unchecked { qualifyingDirects -= baseline; }
         }
         uint8 level = (primary ? singleLegLevel[account] : reentryLevel[account]) + 1;
-        while (
-            level <= 10 && position < _cursor(level)
-                && qualifyingDirects >= _singleLegDirects(level)
-        ) {
+        while (level <= 10) {
+            if (position >= _cursor(level)) break;
+            if (qualifyingDirects < _singleLegDirects(level)) break;
             uint256 ownAmount = _singleLegIncome(level);
             if (level == 3) {
                 if (primary) {
@@ -783,17 +799,24 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
             _queuePayout(account);
             address u1 = participants[account].sponsor;
             address u2 = u1 == address(0) ? address(0) : participants[u1].sponsor;
-            uint256 uplineAmount = _singleLegUpline(level);
-            if (_eligibleUpline(u1)) { pendingSingleLegIncome[u1] += uplineAmount; _queuePayout(u1); }
-            if (_eligibleUpline(u2)) { pendingSingleLegIncome[u2] += uplineAmount; _queuePayout(u2); }
+            (uint256 upline1Amount, uint256 upline2Amount) = _singleLegUplines(level);
+            _queueSingleLegUpline(u1, upline1Amount, level);
+            _queueSingleLegUpline(u2, upline2Amount, level);
             if (primary) singleLegLevel[account] = level;
             else reentryLevel[account] = level;
-            // This position now counts for Level `level + 1` of every position before it.
-            singleLegReached[level]++;
-            if (level > 1 && level < 10 && position < _cursor(level + 1)) singleLegBehind[level + 1]++;
-            emit PoolIncomeQueued(account, 1, level, ownAmount + 2 * uplineAmount);
+            emit PoolIncomeQueued(account, 1, level, ownAmount + upline1Amount + upline2Amount);
             unchecked { ++level; }
         }
+    }
+
+    /// @dev An upline earns a Single-Leg level share only if their own original position has already
+    /// reached that level. Otherwise, including a missing or inactive upline, the share is paid to the
+    /// genesis/root member and is not paid again when the upline qualifies later. Level 1 needs two
+    /// directs, so a reached level also implies an active upline. Each share is checked independently.
+    function _queueSingleLegUpline(address upline, uint256 amount, uint8 level) private {
+        address recipient = singleLegLevel[upline] >= level ? upline : memberById[1];
+        pendingSingleLegIncome[recipient] += amount;
+        _queuePayout(recipient);
     }
 
     function _takeBacked(
@@ -864,18 +887,17 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
         unchecked { return uint16(table >> (16 * (uint256(level) - 1))); }
     }
 
-    /// @dev Members needed after your position: Levels 1 and 2 use the global line count; Level L >= 3
-    /// counts those who reached Level L-1.
+    /// @dev Global positions needed after the member's position for Levels 1–10.
     function _singleLegMembers(uint8 level) private pure returns (uint64) {
-        return _singleLegTableValue(level, 10 | (40 << 16) | (35 << 32) | (60 << 48) | (250 << 64)
-            | (600 << 80) | (1_000 << 96) | (1_500 << 112) | (2_500 << 128) | (3_700 << 144));
+        return _singleLegTableValue(level, 30 | (90 << 16) | (180 << 32) | (360 << 48) | (720 << 64)
+            | (1_440 << 80) | (2_880 << 96) | (5_760 << 112) | (11_520 << 128) | (23_040 << 144));
     }
 
     /// @dev Cumulative personal-direct requirements for each Single-Leg level.
     /// A re-entry uses this same table against only the directs added after its baseline snapshot.
     function _singleLegDirects(uint8 level) private pure returns (uint64) {
-        uint80 table = 1 | (2 << 8) | (3 << 16) | (6 << 24) | (10 << 32)
-            | (14 << 40) | (19 << 48) | (25 << 56) | (30 << 64) | (35 << 72);
+        uint80 table = 2 | (4 << 8) | (6 << 16) | (8 << 24) | (10 << 32)
+            | (12 << 40) | (14 << 48) | (16 << 56) | (18 << 64) | (20 << 72);
         unchecked { return uint8(table >> (8 * (uint256(level) - 1))); }
     }
 
@@ -889,14 +911,26 @@ contract Vellfire is Initializable, OwnableUpgradeable, UUPSUpgradeable, Reentra
             | (500 << 80) | (1_500 << 96) | (3_500 << 112) | (10_000 << 128) | (15_000 << 144));
     }
 
-    function _singleLegUpline(uint8 level) private view returns (uint256) {
-        return _singleLegAmount(level, 1 | (2 << 16) | (3 << 32) | (5 << 48) | (10 << 64)
-            | (30 << 80) | (100 << 96) | (400 << 112) | (1_000 << 128) | (2_500 << 144));
+    function _singleLegUplines(uint8 level) private view returns (uint256 u1, uint256 u2) {
+        // Each 18-bit row packs U1 in the low 9 bits and U2 in the high 9 bits, in tenths of USDT.
+        uint256 table = (2 | (1 << 9)) | ((4 | (2 << 9)) << 18) | ((6 | (4 << 9)) << 36)
+            | ((8 | (6 << 9)) << 54) | ((10 | (8 << 9)) << 72) | ((20 | (10 << 9)) << 90)
+            | ((50 | (40 << 9)) << 108) | ((100 | (50 << 9)) << 126)
+            | ((200 | (150 << 9)) << 144) | ((400 | (150 << 9)) << 162);
+        uint256 pair = table >> (18 * (uint256(level) - 1));
+        uint256 tenth = tokenUnit / 10;
+        uint256 mask = 0x1ff;
+        u1 = (pair & mask) * tenth;
+        u2 = ((pair >> 9) & mask) * tenth;
     }
 
     function _recordWeeklyDirect(address sponsor) private {
         uint256 week = _currentWeek();
         uint64 count = ++weeklyDirects[week][sponsor];
+        if (count == SUPERSTAR_MIN_DIRECTS) {
+            weeklySuperstarQualified[week][sponsor] = true;
+            weeklySuperstarQualifierCount[week]++;
+        }
         WeeklyCompetition storage competition = weeklyCompetition[week];
         if (count > competition.winningDirects) {
             competition.leader = sponsor;

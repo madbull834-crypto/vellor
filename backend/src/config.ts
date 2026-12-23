@@ -18,7 +18,7 @@ function positiveInteger(name: string, fallback?: string): bigint {
 }
 
 const chainId = Number(required("INDEXER_CHAIN_ID"));
-if (chainId !== 97) throw new Error("INDEXER_CHAIN_ID must be 97 (BSC testnet)");
+if (chainId !== 97 && chainId !== 56) throw new Error("INDEXER_CHAIN_ID must be 97 (BSC testnet) or 56 (BSC mainnet)");
 
 export const config = {
   chainId,

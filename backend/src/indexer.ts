@@ -1,12 +1,12 @@
 import { pathToFileURL } from "node:url";
 import { PrismaClient, Prisma } from "@prisma/client";
 import { createPublicClient, http, zeroAddress } from "viem";
-import { bscTestnet } from "viem/chains";
+import { bsc, bscTestnet } from "viem/chains";
 import { config } from "./config.js";
 import { batchEnd, claimed, clubRoyaltyDistributed, decodeReason, finalBlock, participantRegistered, participationAllocated, poolIncomeQueued, rewardCredited, rewardPaid, splitDirectPayment } from "./events.js";
 
 const prisma = new PrismaClient();
-const client = createPublicClient({ chain: bscTestnet, transport: http(config.rpcUrl) });
+const client = createPublicClient({ chain: config.chainId === 56 ? bsc : bscTestnet, transport: http(config.rpcUrl) });
 
 async function acquireIndexerLock() {
   const rows = await prisma.$queryRaw<{ acquired: boolean }[]>(Prisma.sql`SELECT pg_try_advisory_lock(560097) AS acquired`);

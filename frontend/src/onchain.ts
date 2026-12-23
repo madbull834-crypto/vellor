@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { keccak256, toHex, type Address } from "viem";
 import { usePublicClient, useReadContracts } from "wagmi";
-import { chainId, protocolAddress } from "./config";
+import { apiBaseUrl, chainId, protocolAddress } from "./config";
 import { protocolAbi } from "./contracts/abi";
 import { incomeStreams, type IncomeHistory, type SingleLegTeamMember } from "./income";
 import { tokenUnit } from "./utils/format";
@@ -24,6 +24,11 @@ export function useOnchainTeam(address?: Address, maxDepth = MAX_TEAM_DEPTH) {
     refetchInterval: 30_000,
     queryFn: async (): Promise<SingleLegTeamMember[]> => {
       if (!address || !client || !protocolAddress) return [];
+      if (apiBaseUrl) {
+        const response = await fetch(`${apiBaseUrl}/participants/${address}/team`);
+        if (!response.ok) throw new Error(`Indexer team request failed (${response.status})`);
+        return await response.json() as SingleLegTeamMember[];
+      }
       const team: SingleLegTeamMember[] = [];
       let frontier: Address[] = [address];
       for (let depth = 1; depth <= maxDepth && frontier.length > 0 && team.length < MAX_TEAM_MEMBERS; depth++) {
@@ -72,48 +77,18 @@ export function useSingleLegLine(address?: Address, limit = 50) {
       const contract = { address: protocolAddress, abi: protocolAbi };
       const blockNumber = await client.getBlockNumber();
       const [primary, primaryLevel, reentry, reentryLevel, line, freshDirects] = await client.readContract({ ...contract, blockNumber, functionName: "singleLegInfo", args: [address] });
-      // Level L's member condition is met once the level's cursor has passed the position (contract _sweepLine).
-      const levelReads = await client.multicall({ blockNumber, allowFailure: false, contracts: [
-        ...Array.from({ length: 10 }, (_, index) => ({ ...contract, functionName: "lineCursor" as const, args: [index + 1] as const })),
-        ...Array.from({ length: 10 }, (_, index) => ({ ...contract, functionName: "singleLegReached" as const, args: [index + 1] as const })),
-      ] }) as bigint[];
-      const cursors = levelReads.slice(0, 10).map(value => Number(value) || 1);
-      const reachedTotals = levelReads.slice(10).map(Number);
-      const membersMet = (position: number, level: number) => position > 0 && position < cursors[level - 1];
-      const qualifiedLevel = Math.max(2, primaryLevel);
-      const countQualifiedAfter = async (position: number, ownLevel: number, requiredLevel: number) => {
-        if (!position || requiredLevel >= 10 || membersMet(position, requiredLevel + 1)) return undefined;
-        // A position that earned Level 2 before its threshold increased may be beyond
-        // the current Level 2 cursor. It still had to pass the Level 1 cursor.
-        const lastCandidate = (requiredLevel === 2 ? Math.max(cursors[0], cursors[1]) : cursors[requiredLevel - 1]) - 1;
-        if (lastCandidate <= position || reachedTotals[requiredLevel - 1] === 0) return 0;
-
-        // Count the shorter side of your position using the global total to recover the suffix.
-        const countBefore = position - 1 < lastCandidate - position;
-        const first = countBefore ? 1 : position + 1;
-        const last = countBefore ? position - 1 : lastCandidate;
-        let count = 0;
-        const batchSize = 100;
-        for (let start = first; start <= last; start += batchSize) {
-          signal.throwIfAborted();
-          const positions = Array.from({ length: Math.min(batchSize, last - start + 1) }, (_, index) => BigInt(start + index));
-          const owners = await client.multicall({ blockNumber, allowFailure: false, contracts: positions.map(position => ({ ...contract, functionName: "lineOwnerAt" as const, args: [position] as const })) });
-          const entries = await client.multicall({ blockNumber, allowFailure: false, contracts: owners.map(owner => ({ ...contract, functionName: "singleLegInfo" as const, args: [owner] as const })) });
-          entries.forEach(([primaryPosition, primaryLevel, reentryPosition, reentryLevel], index) => {
-            const position = positions[index];
-            if ((position === primaryPosition && primaryLevel >= requiredLevel) || (position === reentryPosition && reentryLevel >= requiredLevel)) count++;
-          });
-        }
-        return countBefore ? reachedTotals[requiredLevel - 1] - count - Number(ownLevel >= requiredLevel) : count;
-      };
+      const levelReads = await client.multicall({ blockNumber, allowFailure: false, contracts:
+        Array.from({ length: 10 }, (_, index) => ({ ...contract, functionName: "lineCursor" as const, args: [index + 1] as const })),
+      }) as bigint[];
+      const cursors = levelReads.map(Number);
+      const lineMembersMet = (position: number, level: number) => position > 0 && position < (cursors[level - 1] || 1);
       const first = Number(primary) + 1;
       const last = Math.min(Number(line), Number(primary) + limit);
       const positions = Array.from({ length: Math.max(0, last - first + 1) }, (_, index) => first + index);
-      const [qualifiedAfter, reentryQualifiedAfter, owners] = await Promise.all([
-        countQualifiedAfter(Number(primary), primaryLevel, qualifiedLevel),
-        reentryLevel >= 2 ? countQualifiedAfter(Number(reentry), reentryLevel, reentryLevel) : undefined,
-        positions.length ? client.multicall({ blockNumber, allowFailure: false, contracts: positions.map(position => ({ ...contract, functionName: "lineOwnerAt" as const, args: [BigInt(position)] as const })) }) : [],
-      ]);
+      const owners = positions.length
+        ? await client.multicall({ blockNumber, allowFailure: false, contracts: positions.map(position => ({ ...contract, functionName: "lineOwnerAt" as const, args: [BigInt(position)] as const })) })
+        : [];
+      signal.throwIfAborted();
       const [details, entryDetails] = await Promise.all([
         owners.length ? client.multicall({ blockNumber, allowFailure: false, contracts: owners.map(owner => ({ ...contract, functionName: "getParticipant" as const, args: [owner] as const })) }) : [],
         owners.length ? client.multicall({ blockNumber, allowFailure: false, contracts: owners.map(owner => ({ ...contract, functionName: "singleLegInfo" as const, args: [owner] as const })) }) : [],
@@ -124,11 +99,8 @@ export function useSingleLegLine(address?: Address, limit = 50) {
       return {
         primary: Number(primary), primaryLevel: Number(primaryLevel), reentry: Number(reentry), reentryLevel: Number(reentryLevel),
         line: Number(line), team: Number(line) - Number(primary), reentryTeam: reentry ? Number(line) - Number(reentry) : 0, freshDirects: Number(freshDirects), after,
-        /** metAt[L]: your first position has enough members after it for Level L (index 1–10). */
-        metAt: [false, ...Array.from({ length: 10 }, (_, index) => membersMet(Number(primary), index + 1))],
-        qualifiedLevel, qualifiedAfter,
-        reentryMetAt: [false, ...Array.from({ length: 10 }, (_, index) => membersMet(Number(reentry), index + 1))],
-        reentryQualifiedAfter,
+        metAt: [false, ...Array.from({ length: 10 }, (_, index) => lineMembersMet(Number(primary), index + 1))],
+        reentryMetAt: [false, ...Array.from({ length: 10 }, (_, index) => lineMembersMet(Number(reentry), index + 1))],
       };
     },
   });

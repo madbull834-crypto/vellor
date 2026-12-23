@@ -9,7 +9,7 @@ const { client, useQuery } = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-query", () => ({ useQuery }));
 vi.mock("wagmi", () => ({ usePublicClient: () => client }));
-vi.mock("./config", () => ({ logsRpcUrl: "", protocolStartBlock: 1, chainId: 97, protocolAddress: "0x0000000000000000000000000000000000000010" }));
+vi.mock("./config", () => ({ apiBaseUrl: "", logsRpcUrl: "", protocolStartBlock: 1, chainId: 97, protocolAddress: "0x0000000000000000000000000000000000000010" }));
 
 const member = (id: number) => `0x${id.toString(16).padStart(40, "0")}` as Address;
 const owners = [member(1), member(2), member(3), member(4), member(2), member(6)];
@@ -28,13 +28,12 @@ describe("Single-Leg progress", () => {
     vi.clearAllMocks();
     level2Cursor = 7n;
     client.getBlockNumber.mockResolvedValue(100n);
-    client.readContract.mockImplementation(({ args: [account] }) => lineInfo.get(account));
+    client.readContract.mockImplementation(({ functionName, args }) => functionName === "singleLegInfo" ? lineInfo.get(args[0]) : undefined);
     client.multicall.mockImplementation(({ blockNumber, contracts }) => {
       expect(blockNumber).toBe(100n);
       return contracts.map(({ functionName, args: [arg] }: { functionName: string; args: [number | bigint | Address] }) => {
         switch (functionName) {
           case "lineCursor": return arg === 1 ? 7n : arg === 2 ? level2Cursor : 1n;
-          case "singleLegReached": return arg === 2 ? 5n : 0n;
           case "lineOwnerAt": return owners[Number(arg) - 1];
           case "singleLegInfo": return lineInfo.get(arg as Address);
           default: throw new Error(`Unexpected read ${functionName}`);
@@ -48,23 +47,26 @@ describe("Single-Leg progress", () => {
     return useQuery.mock.calls[0][0].queryFn({ signal: new AbortController().signal });
   }
 
-  it("shows partial Level 3 progress for the root while excluding its own Level 2 position", async () => {
-    expect(await readProgress(1)).toMatchObject({ primaryLevel: 2, qualifiedLevel: 2, qualifiedAfter: 4 });
+  it("counts every global position after the primary position", async () => {
+    expect(await readProgress(1)).toMatchObject({ primaryLevel: 2, team: 29 });
   });
 
-  it("counts a qualified re-entry behind a member using the level of that position", async () => {
-    expect(await readProgress(4)).toMatchObject({ primaryLevel: 2, qualifiedLevel: 2, qualifiedAfter: 2 });
+  it("uses the global cursor to report whether a level target was met", async () => {
+    const progress = await readProgress(4) as { primaryLevel: number; metAt: boolean[] };
+    expect(progress.primaryLevel).toBe(2);
+    expect(progress.metAt[2]).toBe(true);
   });
 
-  it("counts positions that already earned Level 2 before its cursor moved back", async () => {
+  it("does not mark a position at or beyond the global cursor as complete", async () => {
     level2Cursor = 4n;
-    expect(await readProgress(4)).toMatchObject({ qualifiedLevel: 2, qualifiedAfter: 2 });
+    const progress = await readProgress(4) as { metAt: boolean[] };
+    expect(progress.metAt[2]).toBe(false);
   });
 
-  it("uses the re-entry position and its own completed level to count progress", async () => {
+  it("counts global positions after the re-entry separately", async () => {
     expect(await readProgress(2)).toMatchObject({
-      primaryLevel: 3, team: 28, qualifiedAfter: 0,
-      reentry: 5, reentryLevel: 2, reentryTeam: 25, reentryQualifiedAfter: 1,
+      primaryLevel: 3, team: 28,
+      reentry: 5, reentryLevel: 2, reentryTeam: 25,
     });
   });
 });

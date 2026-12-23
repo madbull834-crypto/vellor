@@ -1,8 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, ExternalLink, Menu, Plus, X } from "lucide-react";
-import { explorerUrl, protocolAddress } from "./config";
-import { incomeStreams } from "./income";
+import { Activity, ArrowRight, CircleDollarSign, Crown, ExternalLink, Menu, Plus, RadioTower, Route, Sparkles, Ticket, Users, X } from "lucide-react";
+import { chainId, explorerUrl, isMainnet, networkName, protocolAddress } from "./config";
 import { Rank } from "./ranks";
 import { SiteFooter } from "./SiteFooter";
 import { entryTones, funds, Wheel } from "./Coins";
@@ -11,26 +10,6 @@ import { formatToken, shortAddress } from "./utils/format";
 const CoinWheel = lazy(() => import("./CoinWheel"));
 
 const sections = [["income", "Income"], ["ranks", "Ranks"], ["join", "Joining"], ["proof", "Proof"], ["questions", "Questions"]] as const;
-
-const incomeNotes: Record<string, string> = {
-  DIRECT_INCOME: "8 USDT from each direct, except your 2nd, which funds your upgrade to Level 2",
-  TEN_LEVEL_UPLINE: "A share of new tickets deeper in your team: 10%, 4%, 2%, then 0.5% for six more levels",
-  WORKING_LEVEL_INCOME: "80% of every paying entry at Levels 2 to 15, plus a share when your team's levels pay",
-  SINGLE_LEG_INCOME: "A fixed reward for each of ten levels as the global line grows behind you",
-  NON_WORKING_MATRIX_INCOME: "80% of what a completed level pays after funding your next one, plus a share of your team's levels",
-  WEEKLY_SUPERSTAR: "The whole weekly fund, for the member with the most new directs and at least five",
-  FIVE_STAR_ROYALTY: "Phoenix members share 3% of every payment, weighted by team size",
-  STAR_CLUB_ROYALTY: "An equal share of 3% of every payment in your Spark, Flame, Blaze or Inferno club",
-};
-
-/** Every income type the contract credits, under the fund that pays it. */
-const payers = [
-  { ...funds[0], reasons: ["DIRECT_INCOME", "TEN_LEVEL_UPLINE", "WORKING_LEVEL_INCOME"] },
-  { ...funds[1], reasons: ["SINGLE_LEG_INCOME"] },
-  { ...funds[2], reasons: ["NON_WORKING_MATRIX_INCOME"] },
-  { ...funds[3], reasons: ["WEEKLY_SUPERSTAR"] },
-  { key: "royalty", name: "Star clubs", value: 0, reasons: ["FIVE_STAR_ROYALTY", "STAR_CLUB_ROYALTY"] },
-].map(fund => ({ ...fund, streams: fund.reasons.flatMap(reason => incomeStreams.filter(stream => stream.reason === reason)) }));
 
 /** Circle areas are in proportion to the amounts. */
 const payout = [
@@ -118,20 +97,55 @@ export function Landing({ memberCount, total, ticket, onLaunch }: { memberCount?
     <main>
       <Hero price={price} onLaunch={onLaunch} onIncome={() => jump("income")}/>
 
-      <dl className="v-figures v-live">
-        <div><dt>Members</dt><dd>{memberCount?.toLocaleString() ?? "—"}</dd></div>
-        <div><dt>USDT processed</dt><dd>{total === undefined ? "—" : formatToken(total)}</dd></div>
-        <div><dt>Entry, paid once</dt><dd>{price} USDT</dd></div>
-        <div><dt>Network</dt><dd>BSC testnet</dd></div>
-      </dl>
+      <section className="v-live" aria-label="Live protocol statistics">
+        <header className="v-live-head">
+          <div><span className="v-live-signal"><i/> Live protocol</span><h2>On-chain, right now</h2></div>
+          <p><Activity size={16} strokeWidth={1.8}/> Data read from the Vellfire contract</p>
+        </header>
+        <dl className="v-live-grid">
+          <div className="v-live-members">
+            <dt><i><Users size={20} strokeWidth={1.7}/></i><span><small>01</small>Members</span></dt>
+            <dd>{memberCount?.toLocaleString() ?? "—"}</dd>
+            <p>Global community</p>
+          </div>
+          <div className="v-live-volume">
+            <dt><i><CircleDollarSign size={20} strokeWidth={1.7}/></i><span><small>02</small>Volume</span></dt>
+            <dd>{total === undefined ? "—" : formatToken(total)} <small>USDT</small></dd>
+            <p>Processed by contract</p>
+          </div>
+          <div className="v-live-entry">
+            <dt><i><Ticket size={20} strokeWidth={1.7}/></i><span><small>03</small>Entry</span></dt>
+            <dd>{price} <small>USDT</small></dd>
+            <p>One-time participation</p>
+          </div>
+          <div className="v-live-network">
+            <dt><i><RadioTower size={20} strokeWidth={1.7}/></i><span><small>04</small>Network</span></dt>
+            <dd>{networkName}</dd>
+            <p>Chain ID {chainId} · Connected</p>
+          </div>
+        </dl>
+      </section>
 
       <section className="v-sec" id="income">
-        <Reveal className="v-title"><h2>Four funds and five clubs pay members</h2></Reveal>
-        <div className="v-payers">{payers.map(({ key, name, value, streams }) => <Reveal key={key} className={`v-payer p-${key} s-${key}`}>
-          <header><h3>{name}</h3><p><b>{value || "15%"}</b> {value ? "of every 20 USDT" : "of every payment"}</p></header>
-          <ul>{streams.map(stream => <li key={stream.reason}><h4>{stream.name}</h4><p>{incomeNotes[stream.reason]}</p></li>)}</ul>
-        </Reveal>)}</div>
-        <p className="v-note">Level rewards are paid from each fund's own reserve, up to your rank cap.</p>
+        <Reveal className="v-title"><p className="v-kicker">The two signature systems</p><h2>Global momentum.<br/>Shared royalty.</h2><p>Follow one worldwide line, then grow into the club that matches your rank.</p></Reveal>
+        <div className="v-focus">
+          <Reveal className="v-focus-single">
+            <header><span><Route size={18} strokeWidth={1.8}/> Single-Leg</span><b>6 USDT from each entry</b></header>
+            <div className="v-focus-copy"><small>01 · Global progression</small><h3>One line.<br/>Ten milestones.</h3><p>Every new global position joins behind the members already in line. Your position advances through ten levels as the global count and your direct referrals grow.</p></div>
+            <div className="v-level-rail" aria-label="Ten Single-Leg levels">{Array.from({ length: 10 }, (_, index) => <i key={index}><span>{index + 1}</span></i>)}</div>
+            <dl className="v-focus-facts"><div><dt>Global target</dt><dd>30 → 23,040</dd></div><div><dt>Directs</dt><dd>2 → 20</dd></div><div><dt>Re-entry</dt><dd>Level 3</dd></div></dl>
+          </Reveal>
+
+          <Reveal className="v-focus-royalty">
+            <header><span><Crown size={18} strokeWidth={1.8}/> Royalty</span><b>15% of every payout</b></header>
+            <div className="v-focus-copy"><small>02 · Rank ownership</small><h3>Five clubs.<br/>One weekly share.</h3><p>Your current rank places you in one royalty club. Each club receives its own 3% stream from protocol payouts.</p></div>
+            <div className="v-club-orbit" aria-label="Five royalty clubs">
+              <Sparkles size={28} strokeWidth={1.4}/>
+              {[1, 2, 3, 4, 5].map(rank => <span key={rank} style={{ "--club": rank } as CSSProperties}><b>{rank}</b><small>3%</small></span>)}
+            </div>
+            <div className="v-royalty-foot"><span>Five rank clubs</span><strong>Distributed weekly</strong></div>
+          </Reveal>
+        </div>
       </section>
 
       <section className="v-pay" aria-labelledby="pay-title">
@@ -177,6 +191,6 @@ export function Landing({ memberCount, total, ticket, onLaunch }: { memberCount?
       </section>
     </main>
 
-    <SiteFooter note={<>Running on BNB Smart Chain testnet. Registration uses test USDT, which has no value. The protocol promises no returns.</>}/>
+    <SiteFooter note={isMainnet ? <>Running on BNB Smart Chain mainnet. Registration uses real USDT and involves financial risk.</> : <>Running on BNB Smart Chain testnet. Registration uses test USDT, which has no value. The protocol promises no returns.</>}/>
   </div>;
 }
