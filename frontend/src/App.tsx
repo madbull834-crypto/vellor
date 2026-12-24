@@ -609,7 +609,7 @@ function Referrals({ address, participant, onParticipate }: { address?: Address;
           <div>
             <h1 className="db-greeting">Member {memberCode(participant!.id)}</h1>
             <div className="db-meta">
-              <span className={`db-status ${isActive ? "" : "inactive"}`}><i/>{isActive ? "Active" : "Not active yet"}</span>
+              <span className={`db-status ${isActive ? "" : "inactive"}`}><i/>{isActive ? "Active" : "Registered"}</span>
               <span><Rank rank={currentRank}/></span>
               <span>Joined {joined}</span>
               <span>Sponsor {participant!.sponsor === zeroAddress ? "Genesis" : shortAddress(participant!.sponsor)}</span>
