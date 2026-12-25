@@ -140,6 +140,7 @@ p{text-wrap:pretty}b,strong{font-weight:600}
 
 footer.vf-foot{display:grid;grid-template-columns:1fr 1fr;gap:40px 64px;padding:72px var(--pad);font-size:16px;line-height:26px;border-radius:var(--r-panel) var(--r-panel) 0 0}
 .vf-foot p{max-width:34em;color:var(--ink-2)}.vf-foot ul{display:grid;gap:4px;color:var(--ink-2)}.vf-foot small{align-self:end;color:var(--ink-3);font-size:14px}
+.foot-social{display:flex;flex-wrap:wrap;gap:12px;align-self:end}.foot-social a{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;border:1px solid var(--line-2);color:var(--ink);transition:background-color 160ms var(--ease),color 160ms var(--ease),border-color 160ms var(--ease)}.foot-social a:hover{background:var(--marigold);border-color:var(--marigold);color:#0a2f24}.foot-social a:focus-visible{border-radius:50%}
 
 /* Join: four coins on a line, one coloured stage for the open step, and the entry ticket */
 .ov-top h1{font-size:clamp(38px,4.8vw,68px)}
